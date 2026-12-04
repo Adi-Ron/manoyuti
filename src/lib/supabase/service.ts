@@ -6,6 +6,8 @@ export function createServiceClient() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
       auth: { autoRefreshToken: false, persistSession: false },
+      // Availability, account access and private bookings must reflect current DB state.
+      global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
     }
   );
 }

@@ -1,6 +1,7 @@
 .git
 .next
 .netlify
+.vercel
 node_modules
 .env
 .env.*

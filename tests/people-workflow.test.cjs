@@ -8,11 +8,28 @@ function load(relative, replacements = {}) {
   const file = path.resolve(__dirname, relative);
   const mod = new Module(file, module); mod.paths = module.paths;
   const original = mod.require.bind(mod);
-  mod.require = name => replacements[name] ?? (['./psychologists','@/lib/psychologists'].includes(name) ? people : original(name));
+  mod.require = name => replacements[name] ?? (name === '@/lib/request-origin' ? load('../src/lib/request-origin.ts') : null) ?? (['./psychologists','@/lib/psychologists'].includes(name) ? people : original(name));
   mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
   return mod.exports;
 }
 const people = load('../src/lib/psychologists.ts');
+test('trusted database reads explicitly bypass the Next.js data cache',async()=>{
+  let options;let fetchOptions;const previous=global.fetch;
+  global.fetch=async(_input,init)=>{fetchOptions=init;return new Response('{}');};
+  try{
+    const {createServiceClient}=load('../src/lib/supabase/service.ts',{'@supabase/supabase-js':{createClient:(_url,_key,config)=>{options=config;return {};}}});
+    createServiceClient();await options.global.fetch('https://example.supabase.co/rest/v1/psychologists',{cache:'force-cache'});
+    assert.equal(fetchOptions.cache,'no-store');
+  }finally{global.fetch=previous;}
+});
+test('request-origin validation supports public host headers and rejects cross-origin requests',()=>{
+  const {isSameOrigin}=load('../src/lib/request-origin.ts');
+  const req=(origin,host='127.0.0.1:3001',protocol='http')=>new Request('http://localhost:3001/api/admin/people',{headers:{origin,host,'x-forwarded-proto':protocol}});
+  assert.equal(isSameOrigin(req('http://127.0.0.1:3001')),true);
+  assert.equal(isSameOrigin(req('https://manoyuti.vercel.app','manoyuti.vercel.app','https')),true);
+  assert.equal(isSameOrigin(req('http://manoyuti.vercel.app','manoyuti.vercel.app','https')),false);
+  for(const origin of ['https://attacker.example','null','http://127.0.0.1:3002','http://127.0.0.1:3001/path','http://127.0.0.1:3001@attacker.example'])assert.equal(isSameOrigin(req(origin)),false);
+});
 const id = '11111111-2222-4333-8444-555555555555';
 const other = '99999999-2222-4333-8444-555555555555';
 const person = {id,full_name:'Test Psychologist',email:'psychologist@example.com',bio:'A short introduction',is_active:true,created_at:'2026-12-04T00:00:00Z'};

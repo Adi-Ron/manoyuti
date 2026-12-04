@@ -1,3 +1,4 @@
+import { isSameOrigin } from '@/lib/request-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { getStaffUser } from '@/lib/staff';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -6,8 +7,7 @@ import { AppointmentValidationError } from '@/lib/appointment-validation';
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const origin = request.headers.get('origin');
-    if (origin !== new URL(request.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+    if (!isSameOrigin(request)) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
     const staff = await getStaffUser();
     if (!staff) return NextResponse.json({ error: 'Please sign in to your practice workspace.' }, { status: 401 });
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.id)) return NextResponse.json({ error: 'Invalid booking request.' }, { status: 400 });

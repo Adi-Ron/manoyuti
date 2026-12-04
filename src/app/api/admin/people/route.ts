@@ -1,10 +1,11 @@
+import { isSameOrigin } from '@/lib/request-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminUser } from '@/lib/admin';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createPsychologist, PeopleError } from '@/lib/psychologists';
 
 export async function POST(request: NextRequest) {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  if (!isSameOrigin(request)) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
   if (!await getAdminUser()) return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
   try {
     const text = await request.text();
