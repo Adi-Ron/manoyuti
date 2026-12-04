@@ -43,10 +43,6 @@ export function Hero({ settings }: { settings: SiteSettings }) {
     };
   }, []);
 
-  const goContact = () => {
-    document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
     <section id="hero" className="hero" aria-labelledby="home-h">
       <div className="wrap">
@@ -88,19 +84,6 @@ export function Hero({ settings }: { settings: SiteSettings }) {
               />
               <div className="l a3" style={{ '--z': '110px' }} />
               <div className="l floor" style={{ '--z': '20px' }} />
-              <button
-                className="l chip"
-                style={{ '--z': '150px' }}
-                id="chip"
-                onClick={() => {
-                  goContact();
-                  showToast('Add your details and we’ll confirm that slot.');
-                }}
-              >
-                <small>{settings.availability_label}</small>
-                <b>{settings.availability_value}</b>
-                <small>{settings.availability_hint}</small>
-              </button>
             </div>
           </div>
         </div>

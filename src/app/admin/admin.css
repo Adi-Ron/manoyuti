@@ -612,6 +612,9 @@ a.admin-card:hover {
 .admin-shell .booking-field :where(input, textarea, select):focus { border-color: var(--admin-olive); box-shadow: 0 0 0 3px #56644b14; }
 .admin-shell .booking-field :where(input, textarea)::placeholder { color: #827a70; font-size: .83rem; }
 .admin-shell .booking-field :where(small, .hint) { font-size: .76rem; line-height: 1.6; color: var(--mut); margin: 0; }
+.admin-shell .booking-auto-meet { gap: 6px; padding: 14px 16px; border: 1px solid #d8d7c9; border-radius: 8px; background: #fffdfa; }
+.admin-shell .booking-auto-meet-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.admin-shell .booking-auto-meet-toggle input { width: auto; min-height: 0; margin: 0; accent-color: var(--admin-olive); }
 .admin-shell .booking-form-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; }
 .admin-shell .booking-form-footer :where(small, p) { max-width: 44ch; color: var(--mut); font-size: .78rem; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
 .admin-shell .booking-form-footer .btn { gap: 8px; white-space: normal; }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { BookingValidationError, validateBooking } from '@/lib/booking-validation';
 import { sendTherapistBookingNotification } from '@/lib/booking-mail';
+import { bookingStatusUrl } from '@/lib/booking-status';
 
 export async function POST(request: NextRequest) {
   try {
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
       }
       catch { console.error('Booking notification could not be sent'); }
     }
-    return NextResponse.json({ success: true, booking_id: data?.id, notification, message: notification === 'sent' ? 'Booking request received and therapist notified' : 'Booking request saved. Email notification is unavailable; please contact us directly if you need a reply sooner.' });
+    return NextResponse.json({ success: true, booking_id: data?.id, status_url: data?.id ? bookingStatusUrl(data.id) : '', notification, message: notification === 'sent' ? 'Booking request received and therapist notified' : 'Booking request saved. Email notification is unavailable; please contact us directly if you need a reply sooner.' });
   } catch (error) {
     if (error instanceof BookingValidationError) return NextResponse.json({ error: error.message }, { status: 400 });
     console.error('Booking request could not be saved');

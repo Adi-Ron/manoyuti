@@ -38,6 +38,8 @@
 .interior-pages .booking-receipt-next li p { color: var(--mut, #716961); font-size: .82rem; line-height: 1.7; margin: 0; }
 .interior-pages .booking-receipt-notice { border-left: 2px solid #9aaab0; background: #edf1f2; padding: 14px 18px; color: #49616c; font-size: .8rem; line-height: 1.7; margin: 28px 0 0; }
 .interior-pages .booking-receipt-notice a { color: inherit; text-underline-offset: 3px; }
+.interior-pages .booking-receipt-track { margin: 24px 0 0; padding: 16px 18px; border: 1px solid #d9e0d0; border-radius: 10px; background: #f3f6ee; color: #51604a; font-size: .82rem; line-height: 1.7; }
+.interior-pages .booking-receipt-track a { color: var(--olive, #57634d); font-weight: 500; text-underline-offset: 3px; }
 .interior-pages .booking-receipt-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 26px; margin-top: 30px; }
 .interior-pages .booking-receipt-contact { color: var(--mut, #716961); font-size: .82rem; text-underline-offset: 4px; }
 .interior-pages .booking-receipt-contact:hover { color: var(--olive, #57634d); }

@@ -16,6 +16,8 @@ function load(relativePath, replacements = {}) {
 }
 
 const validation = load('../src/lib/appointment-validation.ts');
+const meet = { isGoogleMeetConfigured: () => false, createGoogleMeet: async () => ({ meetLink: 'https://meet.google.com/test-room', eventId: 'event-id' }) };
+const statusLink = { bookingStatusUrl: () => 'https://manoyuti.example/booking/status/test' };
 const id = '11111111-2222-3333-4444-555555555555';
 const details = () => ({ date: '2099-11-30', time: '10:30', location: 'https://meet.example.com/private-room' });
 const row = () => ({ id, name: 'Test Client', email: 'client@example.com', service_type: 'individual', format: 'Online (video)', status: 'pending', updated_at: '2026-11-21T00:00:00+00:00', scheduled_at: null, session_location: null, confirmation_sent_at: null, confirmation_sending_at: null, request_notified_at: null, request_notification_sending_at: null });
@@ -69,6 +71,8 @@ test('concurrent confirmation clicks send once and persist the confirmed appoint
   let sends = 0;
   const { confirmBooking, ConfirmationError } = load('../src/lib/booking-confirmation.ts', {
     './appointment-validation': validation,
+    './google-meet': meet,
+    './booking-status': statusLink,
     './booking-mail': { sendClientBookingConfirmation: async (booking, appointment) => { sends++; assert.equal(booking.email, 'client@example.com'); assert.equal(appointment.scheduledAt, '2099-11-30T05:00:00.000Z'); await Promise.resolve(); return { status: 'sent' }; } }
   });
   const results = await Promise.allSettled([confirmBooking(db, id, details()), confirmBooking(db, id, details())]);
@@ -86,11 +90,52 @@ test('concurrent confirmation clicks send once and persist the confirmed appoint
   assert.equal(sends, 1);
 });
 
+test('automatic Google Meet creation saves the link, reuses it, and requires configuration', async () => {
+  let created = 0;
+  const meetReady = { isGoogleMeetConfigured: () => true, createGoogleMeet: async event => { created++; assert.deepEqual(event.attendeeEmails, ['client@example.com', 'ishatiwari1706@gmail.com']); return { meetLink: 'https://meet.google.com/abc-defg-hij', eventId: 'event-id' }; } };
+  const sent = [];
+  const { db, state } = database();
+  const { confirmBooking } = load('../src/lib/booking-confirmation.ts', {
+    './appointment-validation': validation,
+    './google-meet': meetReady,
+    './booking-status': statusLink,
+    './booking-mail': { sendClientBookingConfirmation: async (_booking, appointment) => { sent.push(appointment.location); return { status: 'sent' }; } }
+  });
+  await confirmBooking(db, id, { ...details(), location: '', autoMeet: true });
+  assert.equal(created, 1);
+  assert.equal(state.row.session_location, 'https://meet.google.com/abc-defg-hij');
+  assert.equal(state.row.status, 'confirmed');
+  assert.deepEqual(sent, ['https://meet.google.com/abc-defg-hij']);
+
+  const retry = database({ ...row(), scheduled_at: '2099-11-30T05:00:00.000Z', session_location: 'https://meet.google.com/existing-room' });
+  const { confirmBooking: retryConfirm } = load('../src/lib/booking-confirmation.ts', {
+    './appointment-validation': validation,
+    './google-meet': { isGoogleMeetConfigured: () => true, createGoogleMeet: async () => { throw new Error('should not create again'); } },
+    './booking-status': statusLink,
+    './booking-mail': { sendClientBookingConfirmation: async (_booking, appointment) => { sent.push(appointment.location); return { status: 'sent' }; } }
+  });
+  await retryConfirm(retry.db, id, { ...details(), location: '', autoMeet: true });
+  assert.equal(retry.state.row.session_location, 'https://meet.google.com/existing-room');
+  assert.equal(sent.at(-1), 'https://meet.google.com/existing-room');
+
+  const missing = database();
+  const { confirmBooking: unconfigured } = load('../src/lib/booking-confirmation.ts', {
+    './appointment-validation': validation,
+    './google-meet': { isGoogleMeetConfigured: () => false, createGoogleMeet: async () => { throw new Error('should not run'); } },
+    './booking-status': statusLink,
+    './booking-mail': { sendClientBookingConfirmation: async () => ({ status: 'sent' }) }
+  });
+  await assert.rejects(unconfigured(missing.db, id, { ...details(), location: '', autoMeet: true }), error => error.status === 503 && /not configured/.test(error.message));
+  assert.equal(missing.state.row.confirmation_sending_at, null);
+});
+
 test('SMTP failures preserve pending booking and details and release the claim', async () => {
   for (const status of ['failed', 'unavailable']) {
     const { db, state } = database();
     const { confirmBooking } = load('../src/lib/booking-confirmation.ts', {
       './appointment-validation': validation,
+      './google-meet': meet,
+      './booking-status': statusLink,
       './booking-mail': { sendClientBookingConfirmation: async () => ({ status }) }
     });
     await assert.rejects(confirmBooking(db, id, details()), error => error.status === 503 && (status === 'failed' ? /before retrying/.test(error.message) : /not configured/.test(error.message)));
@@ -103,7 +148,7 @@ test('SMTP failures preserve pending booking and details and release the claim',
 
 test('missing schema, missing requests, inactive bookings and claim failures never send', async () => {
   let sends = 0;
-  const { confirmBooking } = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './booking-mail': { sendClientBookingConfirmation: async () => { sends++; return { status: 'sent' }; } } });
+  const { confirmBooking } = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './google-meet': meet, './booking-status': statusLink, './booking-mail': { sendClientBookingConfirmation: async () => { sends++; return { status: 'sent' }; } } });
   const missingSchema = row(); delete missingSchema.scheduled_at;
   await assert.rejects(confirmBooking(database(missingSchema).db, id, details()), error => error.status === 503 && /setup/.test(error.message));
   await assert.rejects(confirmBooking(database(null).db, id, details()), error => error.status === 404);
@@ -116,7 +161,7 @@ test('missing schema, missing requests, inactive bookings and claim failures nev
 test('tracking failure after accepted email keeps the lease and asks admin not to resend', async () => {
   const { db, state } = database(); state.finishError = true;
   let sends = 0;
-  const { confirmBooking } = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './booking-mail': { sendClientBookingConfirmation: async () => { sends++; return { status: 'sent' }; } } });
+  const { confirmBooking } = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './google-meet': meet, './booking-status': statusLink, './booking-mail': { sendClientBookingConfirmation: async () => { sends++; return { status: 'sent' }; } } });
   await assert.rejects(confirmBooking(db, id, details()), error => error.status === 503 && /Do not resend/.test(error.message));
   assert.ok(state.row.confirmation_sending_at);
   assert.equal(state.row.confirmation_sent_at, null);
@@ -127,7 +172,7 @@ test('tracking failure after accepted email keeps the lease and asks admin not t
 test('admin confirmation API requires same origin and authenticated therapist; maps errors correctly', async () => {
   let admin = null;
   let calls = 0;
-  const workflow = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './booking-mail': {} });
+  const workflow = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './google-meet': meet, './booking-status': statusLink, './booking-mail': {} });
   const { POST } = load('../src/app/api/admin/bookings/[id]/confirm/route.ts', {
     '@/lib/admin': { getAdminUser: async () => admin },
     '@/lib/supabase/service': { createServiceClient: () => ({}) },

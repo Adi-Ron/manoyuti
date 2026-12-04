@@ -19,6 +19,8 @@ export interface BookingConfirmationDetails {
   time: string;
   /** Video meeting instructions/link or the full in-person address. */
   location: string;
+  /** Private, signed link where the client can view the session details. */
+  statusUrl?: string;
 }
 
 export type MailDeliveryResult = { status: 'sent' } | { status: 'unavailable' | 'failed'; error: string };
@@ -107,6 +109,6 @@ export async function sendClientBookingConfirmation(booking: BookingMailDetails,
   const parsedDate = new Date(`${confirmation.date}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(confirmation.date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== confirmation.date || !confirmation.time.trim() || !confirmation.location.trim()) return { status: 'failed', error: 'A valid appointment date, time and location are required before sending confirmation.' };
   const date = parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const text = `Hello ${booking.name},\n\nYour appointment with Manoyuti is confirmed.\n\nDate: ${date}\nTime: ${confirmation.time} (India Standard Time, UTC+05:30)\nFormat: ${booking.format}\nMeeting details: ${confirmation.location}\nReference: ${booking.id}\n\nThere is nothing you need to prepare. If you have questions or need to change your appointment, reply to this email. Please give at least 24 hours' notice for a change.\n\nWe look forward to meeting you.\nManoyuti`;
+  const text = `Hello ${booking.name},\n\nYour appointment with Manoyuti is confirmed.\n\nDate: ${date}\nTime: ${confirmation.time} (India Standard Time, UTC+05:30)\nFormat: ${booking.format}\nMeeting details: ${confirmation.location}\nReference: ${booking.id}\n${confirmation.statusUrl ? `\nView your booking status: ${confirmation.statusUrl}\n` : ''}\nThere is nothing you need to prepare. If you have questions or need to change your appointment, reply to this email. Please give at least 24 hours' notice for a change.\n\nWe look forward to meeting you.\nManoyuti`;
   return deliver(booking.email, THERAPIST_EMAIL, 'Manoyuti · Your appointment is confirmed', text, `confirmation-${booking.id}`);
 }

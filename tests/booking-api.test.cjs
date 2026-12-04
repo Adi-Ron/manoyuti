@@ -23,6 +23,7 @@ test('booking API handles validation, unavailable database, save success and fai
   let trackingUnavailable = false;
   const { POST } = load('../src/app/api/booking/route.ts', {
     '@/lib/booking-validation': load('../src/lib/booking-validation.ts'),
+    '@/lib/booking-status': { bookingStatusUrl: id => `https://manoyuti.example/booking/status/${id}?t=test` },
     '@/lib/booking-mail': { sendTherapistBookingNotification: async booking => { mailCalls++; assert.equal(booking.id, 'test-booking-id'); return { status: mailStatus }; } },
     '@/lib/supabase/service': { createServiceClient: () => ({ from: table => {
       assert.equal(table, 'booking_requests');

@@ -4,7 +4,9 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
+import { WhenSelector } from './WhenSelector';
 import '@/styles/booking-receipt.css';
+import '@/styles/booking-calendar.css';
 
 const SERVICES = [
   { value: 'individual', name: 'Individual therapy', len: '50 minutes', fee: '₹1,500' },
@@ -14,10 +16,28 @@ const SERVICES = [
   { value: 'unsure', name: 'I\'m not sure yet', len: 'A first session', fee: 'Discussed first' },
 ];
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const TIMES = ['Morning', 'Afternoon', 'Evening'];
+const DAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+const TIME_START: Record<string, number> = { Morning: 9, Afternoon: 13, Evening: 17 };
+const DURATION: Record<string, number> = { individual: 50, couples: 75, assessment: 60, fertility: 60, unsure: 50 };
 
 const plain = (s: string) => s.replace(/\[|\]/g, '');
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function isoLocal(date: Date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function nextDateForDay(day: string, today: Date) {
+  const current = (today.getDay() + 6) % 7;
+  const distance = (DAY_INDEX[day] - current + 7) % 7;
+  const next = new Date(today);
+  next.setDate(next.getDate() + distance);
+  return next;
+}
+
+function calendarStamp(date: Date) {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
 
 export default function BookingPage() {
   return (
@@ -47,6 +67,7 @@ function BookingForm() {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [notificationPending, setNotificationPending] = useState(false);
+  const [statusUrl, setStatusUrl] = useState('');
   const [submitError, setSubmitError] = useState('');
   const confirmationRef = useRef<HTMLDivElement>(null);
   const [minDate, setMinDate] = useState('');
@@ -70,15 +91,10 @@ function BookingForm() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [sent]);
 
-  const dateInDays = (days: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    return d.toISOString().slice(0, 10);
-  };
-
   const toggleArray = (arr: string[], value: string) =>
     arr.includes(value) ? arr.filter(v => v !== value) : [...arr, value];
+
+  const clearWhenErrors = () => setErrors(prev => ({ ...prev, when: false, from: false }));
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
@@ -164,6 +180,7 @@ function BookingForm() {
       if (!res.ok) throw new Error(res.status === 503 ? 'Booking requests are temporarily unavailable. Please use the contact page to reach us, or try again later. Your details are still here.' : 'Your request could not be sent. Please try again, or use the contact page to reach us. Your details are still here.');
       const result = await res.json();
       setNotificationPending(result.notification !== 'sent');
+      setStatusUrl(typeof result.status_url === 'string' ? result.status_url : '');
       setSent(true);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Your request could not be sent. Please try again.');
@@ -174,6 +191,56 @@ function BookingForm() {
     const earliestDate = formData.from
       ? new Date(`${formData.from}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
       : 'Flexible';
+    const eventDate = formData.from || isoLocal(nextDateForDay(formData.days[0] ?? 'Mon', new Date()));
+    const isInPerson = formData.format === 'In person, Bengaluru';
+    const startDate = new Date(`${eventDate}T${pad(TIME_START[formData.times[0]] ?? 9)}:00:00+05:30`);
+    const endDate = new Date(startDate.getTime() + (DURATION[formData.service] ?? 50) * 60000);
+    const calendarTitle = `Manoyuti session request — ${summary.service}`;
+    const calendarLocation = isInPerson ? 'Manoyuti, Bengaluru' : 'Online (video)';
+    const calendarDetails = [
+      'This is a tentative reminder for the session time you requested.',
+      'Your booking is not confirmed until Manoyuti replies by email within 24 hours.',
+      `Preferred days: ${formData.days.join(', ')}.`,
+      `Preferred times: ${formData.times.join(', ')}.`,
+      isInPerson ? 'Format: In person, Bengaluru.' : 'Format: Online video session.'
+    ].join(' ');
+    const googleCalendarUrl = `https://calendar.google.com/calendar/render?${new URLSearchParams({
+      action: 'TEMPLATE',
+      text: calendarTitle,
+      dates: `${calendarStamp(startDate)}/${calendarStamp(endDate)}`,
+      details: calendarDetails,
+      location: calendarLocation
+    }).toString()}`;
+    const icsEscape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Manoyuti//Booking Request//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${Date.now()}@manoyuti.com`,
+      `DTSTAMP:${calendarStamp(new Date())}`,
+      `DTSTART:${calendarStamp(startDate)}`,
+      `DTEND:${calendarStamp(endDate)}`,
+      `SUMMARY:${icsEscape(calendarTitle)}`,
+      `DESCRIPTION:${icsEscape(calendarDetails)}`,
+      `LOCATION:${icsEscape(calendarLocation)}`,
+      'STATUS:TENTATIVE',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+    const downloadCalendar = () => {
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'manoyuti-session-reminder.ics';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
 
     return (
       <section className="booking-receipt-page" aria-label="Booking request received">
@@ -184,6 +251,20 @@ function BookingForm() {
             <p className="booking-receipt-thanks">Thank you, {formData.name.trim()}. We’ll reply to <strong>{formData.email.trim()}</strong> within 24 hours to arrange a time together.</p>
             <p className="booking-receipt-pending">Awaiting therapist confirmation <span aria-hidden="true">·</span> No payment taken</p>
           </header>
+
+          <section className="booking-calendar-cta" aria-labelledby="calendar-cta-title">
+            <div className="booking-calendar-cta-copy">
+              <p className="eyebrow">Don’t miss it</p>
+              <h2 id="calendar-cta-title">Save your requested slot</h2>
+              <p>Add a tentative reminder for <strong>{new Date(`${eventDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</strong> ({calendarLocation}). We’ll confirm the exact time by email.</p>
+            </div>
+            <div className="booking-calendar-cta-actions">
+              <a className="btn" href={googleCalendarUrl} target="_blank" rel="noopener noreferrer">
+                Add to Google Calendar
+              </a>
+              <button type="button" className="btn line" onClick={downloadCalendar}>Download .ics</button>
+            </div>
+          </section>
 
           <section className="booking-receipt-summary" aria-labelledby="receipt-summary-title">
             <h2 id="receipt-summary-title">The preferences you shared</h2>
@@ -204,6 +285,8 @@ function BookingForm() {
           </section>
 
           {notificationPending && <p className="booking-receipt-notice" role="status">Your request is saved. Email notification is currently unavailable, so you can also <a href="mailto:ishatiwari1706@gmail.com">contact your therapist directly</a>. There’s no need to submit another request.</p>}
+
+          {statusUrl && <p className="booking-receipt-track">Bookmark this private link to check your booking status and, once confirmed, your meeting details: <a href={statusUrl}>View booking status</a></p>}
 
           <footer className="booking-receipt-footer">
             <Link className="clean-btn-primary" href="/therapy/#journey-h">What to expect from therapy <span aria-hidden="true">→</span></Link>
@@ -252,34 +335,17 @@ function BookingForm() {
               <p className="err" id="e-format" hidden={!errors.format}>Choose online or in person.</p>
             </fieldset>
 
-            <fieldset className="step" id="s-when">
-              <legend><h2>When suits you?</h2></legend>
-              <p className="hint">Pick every day and time that could work. We'll offer the nearest free slot.</p>
-              <p className="group-label" id="days-label">Days</p>
-              <div className="pills" role="group" aria-labelledby="days-label">
-                {DAYS.map(d => <label key={d} className="pill"><input type="checkbox" name="days" value={d} checked={formData.days.includes(d)} onChange={handleChange} />{d}</label>)}
-              </div>
-              <p className="group-label" id="times-label">Time of day</p>
-              <div className="pills" role="group" aria-labelledby="times-label">
-                {TIMES.map(t => <label key={t} className="pill"><input type="checkbox" name="times" value={t} checked={formData.times.includes(t)} onChange={handleChange} />{t}</label>)}
-              </div>
-              <div className="date-row">
-                <div className="field">
-                  <label htmlFor="b-from">Earliest date <span className="opt-l">(optional)</span></label>
-                  <div className="date-input-wrap">
-                    <svg className="date-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg>
-                    <input id="b-from" name="from" type="date" min={minDate || undefined} value={formData.from} onChange={handleChange} aria-invalid={errors.from} aria-describedby={errors.from ? 'e-date' : undefined} />
-                  </div>
-                </div>
-                <div className="date-quick" role="group" aria-label="Quick date options">
-                  <button type="button" onClick={() => setFormData(prev => ({ ...prev, from: dateInDays(3) }))}>In a few days</button>
-                  <button type="button" onClick={() => setFormData(prev => ({ ...prev, from: dateInDays(7) }))}>Next week</button>
-                  {formData.from && <button type="button" className="clear" onClick={() => setFormData(prev => ({ ...prev, from: '' }))}>Clear</button>}
-                </div>
-              </div>
-              <p className="err" id="e-when" hidden={!errors.when}>Pick at least one day and one time of day.</p>
-              <p className="err" id="e-date" hidden={!errors.from}>Choose today or a later date.</p>
-            </fieldset>
+            <WhenSelector
+              days={formData.days}
+              times={formData.times}
+              from={formData.from}
+              minDate={minDate}
+              whenError={!!errors.when}
+              dateError={!!errors.from}
+              onDaysChange={days => { setFormData(prev => ({ ...prev, days })); clearWhenErrors(); }}
+              onTimesChange={times => { setFormData(prev => ({ ...prev, times })); clearWhenErrors(); }}
+              onDateChange={from => { setFormData(prev => ({ ...prev, from })); clearWhenErrors(); }}
+            />
 
             <fieldset className="step" id="s-you">
               <legend><h2>About you</h2></legend>

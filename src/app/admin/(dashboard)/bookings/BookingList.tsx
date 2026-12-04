@@ -14,23 +14,24 @@ const services: Record<string, string> = { individual: 'Individual therapy', cou
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const appointmentFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
-export function BookingList({ rows, setupReady, mailReady, today }: { rows: BookingRow[]; setupReady: boolean; mailReady: boolean; today: string }) {
+export function BookingList({ rows, setupReady, mailReady, meetReady, today }: { rows: BookingRow[]; setupReady: boolean; mailReady: boolean; meetReady: boolean; today: string }) {
   const [filter, setFilter] = useState('pending');
   const filtered = rows.filter(row => filter === 'all' || row.status === filter);
   return <>
     <div className="booking-tools" role="group" aria-label="Filter appointment requests">{[['pending','Awaiting confirmation'],['confirmed','Confirmed'],['all','All requests']].map(([value,label]) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label} <span>{rows.filter(r => value === 'all' || r.status === value).length}</span></button>)}</div>
     <p className="admin-hint" role="status">{filtered.length} {filtered.length === 1 ? 'request' : 'requests'} · Latest 200 requests · All appointment times are in IST.</p>
-    {filtered.length === 0 ? <div className="admin-empty"><h2>{filter === 'pending' ? 'You’re all caught up.' : filter === 'confirmed' ? 'No confirmed sessions yet.' : 'No requests yet.'}</h2><p>{filter === 'pending' ? 'New session requests will appear here when someone reaches out.' : filter === 'confirmed' ? 'Requests waiting for a time are under Awaiting confirmation.' : 'New booking requests will appear here.'}</p>{filter === 'confirmed' && <button type="button" className="admin-text-link" onClick={() => setFilter('pending')}>View awaiting requests <span aria-hidden="true">→</span></button>}</div> : <div className="booking-list">{filtered.map(row => <BookingCard key={row.id} row={row} setupReady={setupReady} mailReady={mailReady} today={today} />)}</div>}
+    {filtered.length === 0 ? <div className="admin-empty"><h2>{filter === 'pending' ? 'You’re all caught up.' : filter === 'confirmed' ? 'No confirmed sessions yet.' : 'No requests yet.'}</h2><p>{filter === 'pending' ? 'New session requests will appear here when someone reaches out.' : filter === 'confirmed' ? 'Requests waiting for a time are under Awaiting confirmation.' : 'New booking requests will appear here.'}</p>{filter === 'confirmed' && <button type="button" className="admin-text-link" onClick={() => setFilter('pending')}>View awaiting requests <span aria-hidden="true">→</span></button>}</div> : <div className="booking-list">{filtered.map(row => <BookingCard key={row.id} row={row} setupReady={setupReady} mailReady={mailReady} meetReady={meetReady} today={today} />)}</div>}
   </>;
 }
 
-function BookingCard({ row, setupReady, mailReady, today }: { row: BookingRow; setupReady: boolean; mailReady: boolean; today: string }) {
+function BookingCard({ row, setupReady, mailReady, meetReady, today }: { row: BookingRow; setupReady: boolean; mailReady: boolean; meetReady: boolean; today: string }) {
   const id = useId();
   const router = useRouter();
   const initial = row.scheduled_at ? new Date(new Date(row.scheduled_at).getTime() + 330 * 60000).toISOString() : '';
   const [date, setDate] = useState(initial.slice(0,10));
   const [time, setTime] = useState(initial.slice(11,16));
   const [location, setLocation] = useState(row.session_location || '');
+  const [autoMeet, setAutoMeet] = useState(meetReady && row.format === 'Online (video)');
   const [sending, setSending] = useState(false);
   const [notifying, setNotifying] = useState(false);
   const [feedback, setFeedback] = useState<{ state: 'success' | 'error'; text: string } | null>(null);
@@ -38,6 +39,8 @@ function BookingCard({ row, setupReady, mailReady, today }: { row: BookingRow; s
   const [therapistNotified, setTherapistNotified] = useState(false);
   const when = [row.preferred_days?.join(', '), row.preferred_times?.join(', ')].filter(Boolean).join(' · ');
   const confirmed = !!row.confirmation_sent_at || confirmationSent;
+  const sessionLocation = row.session_location || location;
+  const sessionLocationIsUrl = /^https?:\/\//.test(sessionLocation);
 
   async function send(kind: 'confirm' | 'notify', event?: React.FormEvent) {
     event?.preventDefault();
@@ -45,11 +48,11 @@ function BookingCard({ row, setupReady, mailReady, today }: { row: BookingRow; s
     kind === 'confirm' ? setSending(true) : setNotifying(true);
     setFeedback(null);
     try {
-      const response = await fetch(`/api/admin/bookings/${row.id}/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: kind === 'confirm' ? JSON.stringify({ date, time, location }) : '{}' });
+      const response = await fetch(`/api/admin/bookings/${row.id}/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: kind === 'confirm' ? JSON.stringify({ date, time, location: autoMeet ? '' : location, autoMeet }) : '{}' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not complete this action. Please try again.');
       if (kind === 'confirm') setConfirmationSent(true); else setTherapistNotified(true);
-      setFeedback({ state: 'success', text: kind === 'confirm' ? 'Appointment confirmed. The email server accepted the client’s confirmation.' : 'The email server accepted the therapist notification.' });
+      setFeedback({ state: 'success', text: kind === 'confirm' ? `Appointment confirmed. The email server accepted the client’s confirmation${autoMeet ? ' with a Google Meet link' : ''}.` : 'The email server accepted the therapist notification.' });
       router.refresh();
     } catch (error) { setFeedback({ state: 'error', text: error instanceof Error ? error.message : 'Could not connect. Please try again.' }); }
     finally { setSending(false); setNotifying(false); }
@@ -60,10 +63,10 @@ function BookingCard({ row, setupReady, mailReady, today }: { row: BookingRow; s
     <div className="booking-card-body"><dl className="booking-meta"><div><dt>Support</dt><dd>{services[row.service_type] || row.service_type}</dd></div><div><dt>Format</dt><dd>{row.format}</dd></div><div><dt>Preferred availability</dt><dd>{when || 'Flexible'}{row.earliest_date && <small>From {dateFormat.format(new Date(`${row.earliest_date}T00:00:00+05:30`))}</small>}</dd></div></dl>
       {row.note && <div className="booking-note"><strong>Client’s note</strong><p>{row.note}</p></div>}
       <div className="booking-email-status"><small>{row.request_notified_at || therapistNotified ? 'Therapist notification accepted by email server.' : !mailReady ? 'Automatic email is off.' : 'Therapist notification not yet recorded.'}</small>{setupReady && mailReady && !row.request_notified_at && !therapistNotified && <button type="button" className="admin-text-link" disabled={sending || notifying} onClick={() => send('notify')}>{notifying ? 'Sending…' : 'Send therapist notification'}</button>}</div>
-      {confirmed ? <div className="booking-confirmed"><strong>Confirmed session</strong><p>{row.scheduled_at ? appointmentFormat.format(new Date(row.scheduled_at)) : `${date} at ${time}`} IST</p><p>{row.session_location || location}</p><small>Client confirmation accepted by the email server.</small></div> : ['pending','confirmed'].includes(row.status) && (!setupReady || !mailReady ? <div className="booking-unavailable"><h3>Contact the client to arrange a time</h3><p>{!setupReady ? 'Online scheduling is not set up yet. Your request is saved, and you can agree on the session details directly with the client.' : 'Session confirmation is unavailable while automatic email is off. You can contact the client directly to arrange their session.'}</p><a className="admin-text-link" href={`mailto:${row.email}`}>Email client <span aria-hidden="true">↗</span></a></div> : <form className="booking-confirm-form" onSubmit={event => send('confirm', event)} aria-busy={sending}>
+      {confirmed ? <div className="booking-confirmed"><strong>Confirmed session</strong><p>{row.scheduled_at ? appointmentFormat.format(new Date(row.scheduled_at)) : `${date} at ${time}`} IST</p><p>{sessionLocationIsUrl ? <a href={sessionLocation} target="_blank" rel="noopener noreferrer">{sessionLocation}</a> : sessionLocation}</p><small>Client confirmation accepted by the email server.</small></div> : ['pending','confirmed'].includes(row.status) && (!setupReady || !mailReady ? <div className="booking-unavailable"><h3>Contact the client to arrange a time</h3><p>{!setupReady ? 'Online scheduling is not set up yet. Your request is saved, and you can agree on the session details directly with the client.' : 'Session confirmation is unavailable while automatic email is off. You can contact the client directly to arrange their session.'}</p><a className="admin-text-link" href={`mailto:${row.email}`}>Email client <span aria-hidden="true">↗</span></a></div> : <form className="booking-confirm-form" onSubmit={event => send('confirm', event)} aria-busy={sending}>
         <h3>Arrange this session</h3><p className="admin-hint">Choose the time agreed with the client. Confirmation includes these details.</p>
-        <div className="booking-fields"><div className="booking-field"><label htmlFor={`${id}-date`}>Session date</label><input id={`${id}-date`} type="date" required min={today} value={date} onChange={e => setDate(e.target.value)} disabled={!setupReady || confirmed} /></div><div className="booking-field"><label htmlFor={`${id}-time`}>Time (IST)</label><input id={`${id}-time`} type="time" required value={time} onChange={e => setTime(e.target.value)} disabled={!setupReady || confirmed} /></div><div className="booking-field booking-field-full"><label htmlFor={`${id}-location`}>{row.format === 'Online (video)' ? 'Secure meeting link' : 'Session address'}</label><input id={`${id}-location`} type={row.format === 'Online (video)' ? 'url' : 'text'} required minLength={5} maxLength={500} placeholder={row.format === 'Online (video)' ? 'https://meet.google.com/…' : 'Full address, including room or floor'} value={location} onChange={e => setLocation(e.target.value)} disabled={!setupReady || confirmed} /></div></div>
-        <div className="booking-form-footer"><button className="btn" type="submit" disabled={sending || notifying || !setupReady || !mailReady}>{sending ? 'Sending confirmation…' : 'Confirm & email client'}</button><small>An email will be sent to {row.email}.</small></div>
+        <div className="booking-fields"><div className="booking-field"><label htmlFor={`${id}-date`}>Session date</label><input id={`${id}-date`} type="date" required min={today} value={date} onChange={e => setDate(e.target.value)} disabled={!setupReady || confirmed} /></div><div className="booking-field"><label htmlFor={`${id}-time`}>Time (IST)</label><input id={`${id}-time`} type="time" required value={time} onChange={e => setTime(e.target.value)} disabled={!setupReady || confirmed} /></div>{row.format === 'Online (video)' && meetReady && <div className="booking-field booking-field-full booking-auto-meet"><label className="booking-auto-meet-toggle"><input type="checkbox" checked={autoMeet} onChange={e => setAutoMeet(e.target.checked)} disabled={!setupReady || confirmed} /><span>Create a Google Meet link automatically</span></label><p className="hint">{autoMeet ? 'A Google Meet link will be created and emailed to the client.' : 'Paste an existing meeting link below instead.'}</p></div>}{(!autoMeet || row.format !== 'Online (video)') && <div className="booking-field booking-field-full"><label htmlFor={`${id}-location`}>{row.format === 'Online (video)' ? 'Secure meeting link' : 'Session address'}</label><input id={`${id}-location`} type={row.format === 'Online (video)' ? 'url' : 'text'} required minLength={5} maxLength={500} placeholder={row.format === 'Online (video)' ? 'https://meet.google.com/…' : 'Full address, including room or floor'} value={location} onChange={e => setLocation(e.target.value)} disabled={!setupReady || confirmed} /></div>}</div>
+        <div className="booking-form-footer"><button className="btn" type="submit" disabled={sending || notifying || !setupReady || !mailReady}>{sending ? (autoMeet ? 'Creating Meet link…' : 'Sending confirmation…') : 'Confirm & email client'}</button><small>An email will be sent to {row.email}.</small></div>
       </form>)}
       {feedback && <p className="booking-feedback" data-state={feedback.state} role={feedback.state === 'error' ? 'alert' : 'status'}>{feedback.text}</p>}
     </div>
