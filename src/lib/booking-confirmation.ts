@@ -72,7 +72,7 @@ export async function confirmBooking(db: SupabaseClient, id: string, input: unkn
         description: `Confirmed Manoyuti session with ${booking.name}. Service: ${booking.service_type}.`,
         start,
         end,
-        attendeeEmails: sendEmail ? [booking.email, therapistEmail] : [],
+        attendeeEmails: [booking.email, therapistEmail].filter((email, index, all) => Boolean(email) && all.indexOf(email) === index),
         requestId: `manoyuti-${booking.id}-${details.scheduledAt}`
       });
       confirmedDetails = { ...confirmedDetails, location: meet.meetLink };

@@ -118,6 +118,21 @@ test('automatic Google Meet creation saves the link, reuses it, and requires con
   assert.equal(retry.state.row.session_location, 'https://meet.google.com/existing-room');
   assert.equal(sent.at(-1), 'https://meet.google.com/existing-room');
 
+  const noEmail = database();
+  let noEmailAttendees = null;
+  let noEmailSends = 0;
+  const { confirmBooking: confirmWithoutEmail } = load('../src/lib/booking-confirmation.ts', {
+    './appointment-validation': validation,
+    './google-meet': { isGoogleMeetConfigured: () => true, createGoogleMeet: async event => { noEmailAttendees = event.attendeeEmails; return { meetLink: 'https://meet.google.com/no-email-room', eventId: 'event-id' }; } },
+    './booking-status': statusLink,
+    './booking-mail': { sendClientBookingConfirmation: async () => { noEmailSends++; return { status: 'sent' }; } }
+  });
+  await confirmWithoutEmail(noEmail.db, id, { ...details(), location: '', autoMeet: true, sendEmail: false });
+  assert.deepEqual(noEmailAttendees, ['client@example.com', 'ishatiwari1706@gmail.com']);
+  assert.equal(noEmailSends, 0);
+  assert.equal(noEmail.state.row.status, 'confirmed');
+  assert.equal(noEmail.state.row.session_location, 'https://meet.google.com/no-email-room');
+
   const missing = database();
   const { confirmBooking: unconfigured } = load('../src/lib/booking-confirmation.ts', {
     './appointment-validation': validation,
