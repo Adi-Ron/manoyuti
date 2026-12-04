@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { BookingValidationError, validateBooking } from '@/lib/booking-validation';
 import { sendTherapistBookingNotification } from '@/lib/booking-mail';
 import { bookingStatusUrl } from '@/lib/booking-status';
+import { assignedPsychologist, PeopleError } from '@/lib/psychologists';
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,6 +22,8 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = createServiceClient();
+    const psychologist = await assignedPsychologist(supabase, booking.psychologist_id);
+    if (booking.psychologist_id && !psychologist?.is_active) return NextResponse.json({ error: 'This psychologist is unavailable. Please choose another psychologist.' }, { status: 400 });
     const { data, error } = await supabase.from('booking_requests').insert(booking).select('id').single();
 
     if (error) throw error;
@@ -39,7 +42,7 @@ export async function POST(request: NextRequest) {
           notification = 'unavailable';
           console.error('Booking saved; notification tracking unavailable. Check booking-confirmation SQL setup.');
         } else {
-          notification = (await sendTherapistBookingNotification({ ...booking, id: data.id })).status;
+          notification = (await sendTherapistBookingNotification({ ...booking, id: data.id }, psychologist?.email)).status;
           const { error: trackingError } = await supabase.from('booking_requests').update({
             request_notification_sending_at: null,
             ...(notification === 'sent' ? { request_notified_at: new Date().toISOString() } : {})
@@ -51,6 +54,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ success: true, booking_id: data?.id, status_url: data?.id ? bookingStatusUrl(data.id) : '', notification, message: notification === 'sent' ? 'Booking request received and therapist notified' : 'Booking request saved. Email notification is unavailable; please contact us directly if you need a reply sooner.' });
   } catch (error) {
+    if (error instanceof PeopleError) return NextResponse.json({ error: error.message }, { status: error.status });
     if (error instanceof BookingValidationError) return NextResponse.json({ error: error.message }, { status: 400 });
     console.error('Booking request could not be saved');
     return NextResponse.json({ error: 'Failed to process booking' }, { status: 500 });

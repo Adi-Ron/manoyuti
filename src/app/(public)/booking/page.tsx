@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { WhenSelector } from './WhenSelector';
+import { PsychologistSelector } from './PsychologistSelector';
 import '@/styles/booking-receipt.css';
 import '@/styles/booking-calendar.css';
 
@@ -51,6 +52,7 @@ function BookingForm() {
   const searchParams = useSearchParams();
   const { showToast } = useToast();
   const [formData, setFormData] = useState({
+    psychologist_id: '',
     service: '',
     format: '',
     days: [] as string[],
@@ -64,6 +66,7 @@ function BookingForm() {
     consent: false
   });
   const [errors, setErrors] = useState<Record<string, boolean>>({});
+  const [psychologistName, setPsychologistName] = useState('Practice team');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [notificationPending, setNotificationPending] = useState(false);
@@ -165,6 +168,7 @@ function BookingForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           service_type: formData.service,
+          psychologist_id: formData.psychologist_id || null,
           format: formData.format,
           preferred_days: formData.days,
           preferred_times: formData.times,
@@ -269,6 +273,7 @@ function BookingForm() {
           <section className="booking-receipt-summary" aria-labelledby="receipt-summary-title">
             <h2 id="receipt-summary-title">The preferences you shared</h2>
             <dl>
+              <div><dt>Psychologist</dt><dd>{psychologistName}</dd></div>
               <div><dt>Support</dt><dd>{summary.service}<span>{summary.len} · {summary.fee}</span></dd></div>
               <div><dt>How we’ll meet</dt><dd>{summary.format}</dd></div>
               <div><dt>Preferred days & times</dt><dd>{formData.days.join(', ')}<span>{formData.times.join(', ')}</span></dd></div>
@@ -313,6 +318,7 @@ function BookingForm() {
       <section className="sec tight" aria-label="Booking request">
         <div className="wrap book-grid">
           <form className="book-form" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
+            <PsychologistSelector value={formData.psychologist_id} onChange={value=>setFormData(previous=>({...previous,psychologist_id:value}))} onNameChange={setPsychologistName} />
             <fieldset className="step" id="s-service">
               <legend><h2>What would you like?</h2></legend>
               <div className="choices">
@@ -410,6 +416,7 @@ function BookingForm() {
             <div className="sum-box green">
               <h2 id="sum-h">Your request</h2>
               <dl className="sum" aria-live="polite">
+                <div><dt>Psychologist</dt><dd>{psychologistName}</dd></div>
                 <div><dt>Service</dt><dd>{summary.service}</dd></div>
                 <div><dt>Length</dt><dd>{summary.len}</dd></div>
                 <div><dt>Fee</dt><dd>{summary.fee}</dd></div>

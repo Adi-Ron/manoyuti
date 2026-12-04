@@ -99,16 +99,16 @@ async function deliver(to: string, replyTo: string, subject: string, text: strin
   }
 }
 
-export async function sendTherapistBookingNotification(booking: BookingMailDetails): Promise<MailDeliveryResult> {
+export async function sendTherapistBookingNotification(booking: BookingMailDetails, therapistEmail = THERAPIST_EMAIL): Promise<MailDeliveryResult> {
   const preferences = [booking.preferred_days?.join(', '), booking.preferred_times?.join(', '), booking.earliest_date ? `From ${booking.earliest_date}` : 'Earliest date: flexible'].filter(Boolean).join(' · ');
   const text = `A new booking request is waiting for review. This is not a confirmed appointment.\n\nReference: ${booking.id}\nName: ${booking.name}\nEmail: ${booking.email}\n${booking.phone ? `Phone: ${booking.phone}\n` : ''}Service: ${serviceNames[booking.service_type] ?? booking.service_type}\nFormat: ${booking.format}\nPreferences (India time): ${preferences}\n\nOpen the Manoyuti admin booking list to confirm the date, time and meeting details. The client will receive a confirmation email only after you confirm the appointment.\n\nPersonal notes are available in the protected admin area and are not included in this email.`;
-  return deliver(THERAPIST_EMAIL, booking.email, 'Manoyuti · New booking request', text, `request-${booking.id}`);
+  return deliver(therapistEmail, booking.email, 'Manoyuti · New booking request', text, `request-${booking.id}`);
 }
 
-export async function sendClientBookingConfirmation(booking: BookingMailDetails, confirmation: BookingConfirmationDetails): Promise<MailDeliveryResult> {
+export async function sendClientBookingConfirmation(booking: BookingMailDetails, confirmation: BookingConfirmationDetails, therapistEmail = THERAPIST_EMAIL): Promise<MailDeliveryResult> {
   const parsedDate = new Date(`${confirmation.date}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(confirmation.date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== confirmation.date || !confirmation.time.trim() || !confirmation.location.trim()) return { status: 'failed', error: 'A valid appointment date, time and location are required before sending confirmation.' };
   const date = parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const text = `Hello ${booking.name},\n\nYour appointment with Manoyuti is confirmed.\n\nDate: ${date}\nTime: ${confirmation.time} (India Standard Time, UTC+05:30)\nFormat: ${booking.format}\nMeeting details: ${confirmation.location}\nReference: ${booking.id}\n${confirmation.statusUrl ? `\nView your booking status: ${confirmation.statusUrl}\n` : ''}\nThere is nothing you need to prepare. If you have questions or need to change your appointment, reply to this email. Please give at least 24 hours' notice for a change.\n\nWe look forward to meeting you.\nManoyuti`;
-  return deliver(booking.email, THERAPIST_EMAIL, 'Manoyuti · Your appointment is confirmed', text, `confirmation-${booking.id}`);
+  return deliver(booking.email, therapistEmail, 'Manoyuti · Your appointment is confirmed', text, `confirmation-${booking.id}`);
 }

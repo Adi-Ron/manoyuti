@@ -1,10 +1,12 @@
-import { getAdminUser } from '@/lib/admin';
+import { getStaffUser } from '@/lib/staff';
+import { redirect } from 'next/navigation';
 import { PasswordForm } from './PasswordForm';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminAccountPage() {
-  const admin = await getAdminUser();
+  const admin = await getStaffUser();
+  if (!admin) redirect('/admin/login');
 
   return (
     <>

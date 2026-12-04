@@ -56,7 +56,7 @@ export default async function BookingStatusPage({ params, searchParams }: { para
   const intro = cancelled
     ? 'If you did not expect this, please contact us and we will help you find another time.'
     : confirmed
-      ? 'Everything you need for your session is below. We have also sent these details to your email.'
+      ? `Everything you need for your session is below.${booking.confirmation_sent_at ? ' We have also sent these details to your email.' : ' Your therapist will contact you with any additional information.'}`
       : 'We have received your request and will reply by email within 24 hours to agree on a time. There is nothing else you need to do right now.';
 
   return (

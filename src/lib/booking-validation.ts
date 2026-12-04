@@ -40,6 +40,8 @@ export function validateBooking(input: unknown, today = new Date().toLocaleDateS
   const preferred_days = choices('preferred_days', DAYS);
   const preferred_times = choices('preferred_times', TIMES);
   const name = text('name', 120, true)!;
+  const psychologist_id = text('psychologist_id', 36);
+  if (psychologist_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(psychologist_id)) throw new BookingValidationError('Please choose an available psychologist.');
   const email = text('email', 254, true)!;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BookingValidationError('Please enter a valid email address.');
   if (body.consent !== true) throw new BookingValidationError('Please confirm the booking acknowledgment.');
@@ -51,5 +53,5 @@ export function validateBooking(input: unknown, today = new Date().toLocaleDateS
       throw new BookingValidationError('Please choose today or a future date.');
     }
   }
-  return { service_type, format, preferred_days, preferred_times, name, email: email.toLowerCase(), phone: text('phone', 40), note: text('note', 2000), earliest_date, is_returning: body.is_returning ?? false, consent: true };
+  return { service_type, format, preferred_days, preferred_times, name, email: email.toLowerCase(), phone: text('phone', 40), note: text('note', 2000), earliest_date, is_returning: body.is_returning ?? false, consent: true, ...(psychologist_id ? { psychologist_id } : {}) };
 }

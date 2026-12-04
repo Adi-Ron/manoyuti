@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getAdminUser } from '@/lib/admin';
+import { getStaffUser } from '@/lib/staff';
 import { LoginForm } from './LoginForm';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export const metadata = {
 };
 
 export default async function AdminLoginPage() {
-  const admin = await getAdminUser();
+  const admin = await getStaffUser();
   if (admin) redirect('/admin');
   return <LoginForm />;
 }

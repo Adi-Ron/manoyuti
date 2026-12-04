@@ -10,7 +10,7 @@ function load(relativePath, replacements = {}) {
   const compiled = new Module(filename, module);
   compiled.paths = module.paths;
   const originalRequire = compiled.require.bind(compiled);
-  compiled.require = name => replacements[name] ?? originalRequire(name);
+  compiled.require = name => replacements[name] ?? (['./psychologists', '@/lib/psychologists'].includes(name) ? load('../src/lib/psychologists.ts') : originalRequire(name));
   compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
   return compiled.exports;
 }
@@ -86,7 +86,7 @@ test('concurrent confirmation clicks send once and persist the confirmed appoint
   assert.equal(state.row.session_location, details().location);
   assert.ok(state.row.confirmation_sent_at);
   assert.equal(state.row.confirmation_sending_at, null);
-  assert.deepEqual(await confirmBooking(db, id, {}), { success: true, alreadySent: true });
+  assert.deepEqual(await confirmBooking(db, id, {}), { success: true, alreadySent: true, notification: 'sent' });
   assert.equal(sends, 1);
 });
 
@@ -169,12 +169,31 @@ test('tracking failure after accepted email keeps the lease and asks admin not t
   assert.equal(sends, 1);
 });
 
+test('psychologists cannot confirm another psychologist’s request; email-free approvals are saved honestly', async () => {
+  const {db,state}=database({...row(),psychologist_id:id});
+  const scopedDb={from:table=>table==='psychologists'?{select:()=>({eq:()=>({maybeSingle:async()=>({data:{id,email:'psychologist@example.com'},error:null})})})}:db.from(table)};
+  let sends=0;
+  const {confirmBooking}=load('../src/lib/booking-confirmation.ts',{'./appointment-validation':validation,'./google-meet':meet,'./booking-status':statusLink,'./booking-mail':{sendClientBookingConfirmation:async()=>{sends++;return {status:'sent'};}}});
+  await assert.rejects(confirmBooking(scopedDb,id,{...details(),sendEmail:false},'99999999-2222-4333-8444-555555555555'),error=>error.status===404);
+  assert.equal(state.row.status,'pending');assert.equal(sends,0);
+  const results=await Promise.allSettled([confirmBooking(scopedDb,id,{...details(),sendEmail:false},id),confirmBooking(scopedDb,id,{...details(),sendEmail:false},id)]);
+  assert.equal(results.filter(result=>result.status==='fulfilled').length,1);
+  assert.equal(state.row.status,'confirmed');assert.equal(state.row.confirmation_sent_at,null);assert.equal(state.row.confirmation_sending_at,null);assert.equal(sends,0);
+});
+
+test('psychologists cannot notify another psychologist’s client by guessing a booking ID',async()=>{
+  const {db}=database({...row(),psychologist_id:id});let sends=0;
+  const {POST}=load('../src/app/api/admin/bookings/[id]/notify/route.ts',{'@/lib/staff':{getStaffUser:async()=>({role:'psychologist',user:{id:'99999999-2222-4333-8444-555555555555'}})},'@/lib/supabase/service':{createServiceClient:()=>db},'@/lib/booking-mail':{sendTherapistBookingNotification:async()=>{sends++;return {status:'sent'};}}});
+  const response=await POST(new Request(`https://manoyuti.example/api/admin/bookings/${id}/notify`,{method:'POST',headers:{origin:'https://manoyuti.example'}}),{params:{id}});
+  assert.equal(response.status,404);assert.equal(sends,0);
+});
+
 test('admin confirmation API requires same origin and authenticated therapist; maps errors correctly', async () => {
   let admin = null;
   let calls = 0;
   const workflow = load('../src/lib/booking-confirmation.ts', { './appointment-validation': validation, './google-meet': meet, './booking-status': statusLink, './booking-mail': {} });
   const { POST } = load('../src/app/api/admin/bookings/[id]/confirm/route.ts', {
-    '@/lib/admin': { getAdminUser: async () => admin },
+    '@/lib/staff': { getStaffUser: async () => admin },
     '@/lib/supabase/service': { createServiceClient: () => ({}) },
     '@/lib/appointment-validation': validation,
     '@/lib/booking-confirmation': { ...workflow, confirmBooking: async (_db, _id, input) => { calls++; validation.validateAppointment(input, 'Online (video)'); return { success: true }; } }
@@ -199,7 +218,7 @@ test('therapist notification endpoint authenticates, claims once, and skips alre
   let deliveryStatus = 'sent';
   const { db, state } = database();
   const { POST } = load('../src/app/api/admin/bookings/[id]/notify/route.ts', {
-    '@/lib/admin': { getAdminUser: async () => admin },
+    '@/lib/staff': { getStaffUser: async () => admin },
     '@/lib/supabase/service': { createServiceClient: () => db },
     '@/lib/booking-mail': { sendTherapistBookingNotification: async () => { sends++; await Promise.resolve(); return { status: deliveryStatus }; } }
   });

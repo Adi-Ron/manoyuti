@@ -10,7 +10,7 @@ function load(relativePath, replacements = {}) {
   const compiled = new Module(filename, module);
   compiled.paths = module.paths;
   const originalRequire = compiled.require.bind(compiled);
-  compiled.require = name => replacements[name] ?? originalRequire(name);
+  compiled.require = name => replacements[name] ?? (['./psychologists', '@/lib/psychologists'].includes(name) ? load('../src/lib/psychologists.ts') : originalRequire(name));
   compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
   return compiled.exports;
 }

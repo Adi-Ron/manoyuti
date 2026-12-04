@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getAdminUser } from '@/lib/admin';
+import { getStaffUser } from '@/lib/staff';
 import { signOut } from '../actions';
 import { AdminNav } from './AdminNav';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const admin = await getAdminUser();
+  const admin = await getStaffUser();
   if (!admin) redirect('/admin/login');
 
   return (
@@ -19,11 +19,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <span><b>Manoyuti</b><small>Practice workspace</small></span>
         </Link>
 
-        <div className="admin-nav-section"><p className="admin-eyebrow">Your workspace</p><AdminNav /></div>
+        <div className="admin-nav-section"><p className="admin-eyebrow">{admin.role === 'admin' ? 'Practice management' : 'Your sessions'}</p><AdminNav isAdmin={admin.role === 'admin'} /></div>
 
         <div className="admin-side-foot">
           <span className="admin-eyebrow">Signed in</span>
-          <p className="admin-user-email" title={admin.email}>{admin.email}</p>
+          <p className="admin-user-email">{admin.name}<br />{admin.email}</p>
           <div className="admin-session-actions"><Link href="/">View website <span aria-hidden="true">↗</span></Link><form action={signOut}><button type="submit">Sign out</button></form></div>
         </div>
       </aside>

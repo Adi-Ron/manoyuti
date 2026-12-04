@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { createServiceClient } from '@/lib/supabase/service';
+import { getAdminUser } from '@/lib/admin';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +33,7 @@ const serviceLabel: Record<string, string> = {
 };
 
 export default async function AdminOverviewPage() {
+  if (!await getAdminUser()) redirect('/admin/bookings');
   const [bookings, messages] = await Promise.all([
     countRows('booking_requests', 'pending'),
     countRows('contact_messages', 'new')

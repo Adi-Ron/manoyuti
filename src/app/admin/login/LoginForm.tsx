@@ -27,6 +27,12 @@ export function LoginForm() {
         setError('Those details did not match. Please check your email and password.');
         return;
       }
+      const access = await fetch('/api/staff/session', { cache: 'no-store' });
+      if (!access.ok) {
+        await supabase.auth.signOut();
+        setError('This account does not have an active practice workspace. Please contact the administrator.');
+        return;
+      }
       router.replace('/admin');
       router.refresh();
     } catch {
@@ -46,7 +52,7 @@ export function LoginForm() {
 
         <span className="admin-eyebrow">Your practice workspace</span>
         <h1>Welcome back.</h1>
-        <p>Sign in to manage session requests, messages, and your website.</p>
+        <p>For the practice team and psychologists. Sign in to manage your session requests.</p>
 
         {!configured && <div className="admin-note" role="status">Sign-in will be available once the database connection is configured.</div>}
 

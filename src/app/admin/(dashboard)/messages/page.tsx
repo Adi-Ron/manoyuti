@@ -1,4 +1,6 @@
 import { createServiceClient } from '@/lib/supabase/service';
+import { getAdminUser } from '@/lib/admin';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +17,7 @@ interface MessageRow {
 }
 
 export default async function AdminMessagesPage() {
+  if (!await getAdminUser()) redirect('/admin/bookings');
   let rows: MessageRow[] = [];
   let failed = false;
 
