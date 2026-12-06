@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
 
     const supabase = createServiceClient();
     const psychologist = await assignedPsychologist(supabase, booking.psychologist_id);
-    if (booking.psychologist_id && !psychologist?.is_active) return NextResponse.json({ error: 'This psychologist is unavailable. Please choose another psychologist.' }, { status: 400 });
+    if (booking.psychologist_id && (!psychologist?.is_active || !psychologist.onboarding_completed_at)) return NextResponse.json({ error: 'This psychologist is unavailable. Please choose another psychologist.' }, { status: 400 });
     const { data, error } = await supabase.from('booking_requests').insert(booking).select('id').single();
 
     if (error) throw error;

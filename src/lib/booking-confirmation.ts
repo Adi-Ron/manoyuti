@@ -4,6 +4,7 @@ import { sendClientBookingConfirmation } from './booking-mail';
 import { createGoogleMeet, isGoogleMeetConfigured } from './google-meet';
 import { bookingStatusUrl } from './booking-status';
 import { assignedPsychologist } from './psychologists';
+import { getPersonalCalendar, personalAccessToken, personalCalendarConfigured } from './psychologist-calendar';
 
 export class ConfirmationError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -44,8 +45,9 @@ export async function confirmBooking(db: SupabaseClient, id: string, input: unkn
   const existingMeet = wantsAutoMeet && isSameInstant(booking.scheduled_at, details.scheduledAt) && typeof booking.session_location === 'string' && MEET_LINK.test(booking.session_location)
     ? booking.session_location
     : '';
-  if (wantsAutoMeet && !existingMeet && !isGoogleMeetConfigured()) {
-    throw new ConfirmationError('Automatic Google Meet links are not configured. Add the Google credentials, or paste a meeting link manually.', 503);
+  if (wantsAutoMeet && !existingMeet) {
+    const ready = booking.psychologist_id ? personalCalendarConfigured() && Boolean(await getPersonalCalendar(db, booking.psychologist_id)) : isGoogleMeetConfigured();
+    if (!ready) throw new ConfirmationError(booking.psychologist_id ? 'The assigned psychologist needs to connect their Google Calendar, or you can paste a meeting link manually.' : 'Automatic Google Meet links are not configured. Add the Google credentials, or paste a meeting link manually.', 503);
   }
 
   const now = new Date().toISOString();
@@ -67,6 +69,7 @@ export async function confirmBooking(db: SupabaseClient, id: string, input: unkn
     try {
       const start = new Date(details.scheduledAt);
       const end = new Date(start.getTime() + (SESSION_MINUTES[booking.service_type] ?? 50) * 60000);
+      const token = booking.psychologist_id ? await personalAccessToken(db, booking.psychologist_id) : undefined;
       const meet = await createGoogleMeet({
         summary: `Manoyuti session — ${booking.name}`,
         description: `Confirmed Manoyuti session with ${booking.name}. Service: ${booking.service_type}.`,
@@ -74,10 +77,10 @@ export async function confirmBooking(db: SupabaseClient, id: string, input: unkn
         end,
         attendeeEmails: [booking.email, therapistEmail].filter((email, index, all) => Boolean(email) && all.indexOf(email) === index),
         requestId: `manoyuti-${booking.id}-${details.scheduledAt}`
-      });
+      }, token);
       confirmedDetails = { ...confirmedDetails, location: meet.meetLink };
       const { error: saveError } = await db.from('booking_requests')
-        .update({ session_location: meet.meetLink })
+        .update({ session_location: meet.meetLink, google_event_id: meet.eventId })
         .eq('id', id).eq('confirmation_sending_at', now);
       if (saveError) throw saveError;
     } catch {

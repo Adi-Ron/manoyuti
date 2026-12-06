@@ -8,7 +8,7 @@ function load(relative, replacements = {}) {
   const file = path.resolve(__dirname, relative);
   const mod = new Module(file, module); mod.paths = module.paths;
   const original = mod.require.bind(mod);
-  mod.require = name => replacements[name] ?? (name === '@/lib/request-origin' ? load('../src/lib/request-origin.ts') : null) ?? (['./psychologists','@/lib/psychologists'].includes(name) ? people : original(name));
+  mod.require = name => replacements[name] ?? (name === '@/lib/request-origin' ? load('../src/lib/request-origin.ts') : null) ?? (['./psychologists','@/lib/psychologists'].includes(name) ? people : (name.startsWith('./') && fs.existsSync(path.resolve(path.dirname(file), name + '.ts')) ? load(path.resolve(path.dirname(file), name + '.ts')) : original(name)));
   mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
   return mod.exports;
 }
@@ -32,7 +32,7 @@ test('request-origin validation supports public host headers and rejects cross-o
 });
 const id = '11111111-2222-4333-8444-555555555555';
 const other = '99999999-2222-4333-8444-555555555555';
-const person = {id,full_name:'Test Psychologist',email:'psychologist@example.com',bio:'A short introduction',is_active:true,created_at:'2026-12-04T00:00:00Z'};
+const person = {id,full_name:'Test Psychologist',email:'psychologist@example.com',bio:'A short introduction',is_active:true,onboarding_completed_at:'2026-12-04T00:00:00Z',created_at:'2026-12-04T00:00:00Z'};
 const details = {full_name:' Test Psychologist ',email:'PSYCHOLOGIST@example.com',password:'test-initial-password',bio:'A short introduction'};
 function peopleDb({setupError=false,insertError=false,authError=null,current=person}={}) {
   const calls={created:[],inserted:[],deleted:[],updates:[]};
@@ -96,10 +96,10 @@ test('psychologist workspace access uses current trusted records and ignores edi
 });
 test('public directory exposes only bookable names and introductions',async()=>{
   let columns;let filter;
-  const db={from:()=>({select:value=>{columns=value;return {eq:(key,value)=>{filter=[key,value];return {order:async()=>({data:[{id,full_name:person.full_name,bio:person.bio}],error:null})};}};}})};
+  const db={from:()=>({select:value=>{columns=value;return {eq:(key,value)=>{filter=[key,value];return {not:(column,operator,value)=>{assert.deepEqual([column,operator,value],['onboarding_completed_at','is',null]);return {order:async()=>({data:[{id,full_name:person.full_name,bio:person.bio}],error:null})};}};}};}})};
   const {GET}=load('../src/app/api/psychologists/route.ts',{'@/lib/supabase/service':{createServiceClient:()=>db}});
   const response=await GET();const body=await response.json();
-  assert.equal(columns,'id,full_name,bio');assert.deepEqual(filter,['is_active',true]);assert.equal(body.psychologists[0].email,undefined);assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(columns,'id,full_name,bio,specialisation,experience_band,updated_at');assert.deepEqual(filter,['is_active',true]);assert.equal(body.psychologists[0].email,undefined);assert.equal(response.headers.get('cache-control'),'no-store');
 });
 test('booking assignment rejects unavailable psychologists and never trusts a supplied recipient email',async()=>{
   const previous={url:process.env.NEXT_PUBLIC_SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY};

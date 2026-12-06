@@ -33,7 +33,8 @@ export function LoginForm() {
         setError('This account does not have an active practice workspace. Please contact the administrator.');
         return;
       }
-      router.replace('/admin');
+      const session = await access.json();
+      router.replace(session.onboardingComplete === false ? '/admin/onboarding' : '/admin');
       router.refresh();
     } catch {
       setError('We could not connect. Check your connection and try again.');

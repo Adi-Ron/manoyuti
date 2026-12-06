@@ -7,9 +7,16 @@ export interface Psychologist {
   bio: string;
   is_active: boolean;
   created_at: string;
+  contact_email?: string | null;
+  age?: number | null;
+  specialisation?: string | null;
+  experience_band?: string | null;
+  photo_path?: string | null;
+  onboarding_completed_at?: string | null;
+  updated_at?: string;
 }
-export type PublicPsychologist = Pick<Psychologist, 'id' | 'full_name' | 'bio'>;
-export const PSYCHOLOGIST_COLUMNS = 'id,full_name,email,bio,is_active,created_at';
+export type PublicPsychologist = Pick<Psychologist, 'id' | 'full_name' | 'bio' | 'specialisation' | 'experience_band'> & { photo_url?: string };
+export const PSYCHOLOGIST_COLUMNS = 'id,full_name,email,bio,is_active,created_at,contact_email,age,specialisation,experience_band,photo_path,onboarding_completed_at,updated_at';
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** This lookup uses the trusted server client; callers must authorize the session first. */

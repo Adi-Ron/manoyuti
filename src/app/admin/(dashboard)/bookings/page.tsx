@@ -1,6 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service';
 import { isBookingMailConfigured } from '@/lib/booking-mail';
 import { isGoogleMeetConfigured } from '@/lib/google-meet';
+import { personalCalendarConfigured } from '@/lib/psychologist-calendar';
 import { BookingList, type BookingRow } from './BookingList';
 import { getStaffUser } from '@/lib/staff';
 import { redirect } from 'next/navigation';
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminBookingsPage() {
   const staff = await getStaffUser();
   if (!staff) redirect('/admin/login');
+  if (!staff.onboardingComplete) redirect('/admin/onboarding');
   let rows: BookingRow[] = [];
   let failed = false;
   let setupReady = false;
@@ -17,14 +19,16 @@ export default async function AdminBookingsPage() {
     const db = createServiceClient();
     let query = db.from('booking_requests').select('*').order('created_at', { ascending: false }).limit(200);
     if (staff.role === 'psychologist') query = query.eq('psychologist_id', staff.user.id);
-    const [bookings, schema, people] = await Promise.all([
+    const [bookings, schema, people, connections] = await Promise.all([
       query,
       db.from('booking_requests').select('scheduled_at,session_location,confirmation_sent_at,confirmation_sending_at,request_notified_at,request_notification_sending_at').limit(0),
-      staff.role === 'admin' ? db.from('psychologists').select('id,full_name') : Promise.resolve({data:[{id:staff.user.id,full_name:staff.name}]})
+      staff.role === 'admin' ? db.from('psychologists').select('id,full_name') : Promise.resolve({data:[{id:staff.user.id,full_name:staff.name}]}),
+      staff.role === 'admin' ? db.from('psychologist_google_connections').select('psychologist_id') : db.from('psychologist_google_connections').select('psychologist_id').eq('psychologist_id', staff.user.id)
     ]);
     failed = !!bookings.error;
     const names = new Map((people.data ?? []).map(person => [person.id, person.full_name]));
-    rows = (bookings.data ?? []).map(row => ({ ...row, psychologist_name: row.psychologist_id ? names.get(row.psychologist_id) || 'Assigned psychologist' : 'Practice team' })) as BookingRow[];
+    const connected = new Set((connections.data || []).map(item => item.psychologist_id));
+    rows = (bookings.data ?? []).map(row => ({ ...row, psychologist_name: row.psychologist_id ? names.get(row.psychologist_id) || 'Assigned psychologist' : 'Practice team', google_connected: row.psychologist_id ? personalCalendarConfigured() && connected.has(row.psychologist_id) : isGoogleMeetConfigured() })) as BookingRow[];
     setupReady = !schema.error;
   } catch { failed = true; }
   const mailReady = isBookingMailConfigured();

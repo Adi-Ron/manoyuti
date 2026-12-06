@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const admin = await getStaffUser();
   if (!admin) redirect('/admin/login');
+  if (!admin.onboardingComplete) redirect('/admin/onboarding');
 
   return (
     <div className="admin-shell">

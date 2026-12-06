@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 export interface BookingRow {
-  psychologist_id?: string | null; psychologist_name?: string;
+  google_connected?: boolean; psychologist_id?: string | null; psychologist_name?: string;
   id: string; service_type: string; format: string; preferred_days: string[] | null;
   preferred_times: string[] | null; earliest_date: string | null; name: string; email: string;
   phone: string | null; is_returning: boolean | null; note: string | null; status: string;
@@ -21,7 +21,7 @@ export function BookingList({ rows, setupReady, mailReady, meetReady, today }: {
   return <>
     <div className="booking-tools" role="group" aria-label="Filter appointment requests">{[['pending','Awaiting confirmation'],['confirmed','Confirmed'],['all','All requests']].map(([value,label]) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label} <span>{rows.filter(r => value === 'all' || r.status === value).length}</span></button>)}</div>
     <p className="admin-hint" role="status">{filtered.length} {filtered.length === 1 ? 'request' : 'requests'} · Latest 200 requests · All appointment times are in IST.</p>
-    {filtered.length === 0 ? <div className="admin-empty"><h2>{filter === 'pending' ? 'You’re all caught up.' : filter === 'confirmed' ? 'No confirmed sessions yet.' : 'No requests yet.'}</h2><p>{filter === 'pending' ? 'New session requests will appear here when someone reaches out.' : filter === 'confirmed' ? 'Requests waiting for a time are under Awaiting confirmation.' : 'New booking requests will appear here.'}</p>{filter === 'confirmed' && <button type="button" className="admin-text-link" onClick={() => setFilter('pending')}>View awaiting requests <span aria-hidden="true">→</span></button>}</div> : <div className="booking-list">{filtered.map(row => <BookingCard key={row.id} row={row} setupReady={setupReady} mailReady={mailReady} meetReady={meetReady} today={today} />)}</div>}
+    {filtered.length === 0 ? <div className="admin-empty"><h2>{filter === 'pending' ? 'You’re all caught up.' : filter === 'confirmed' ? 'No confirmed sessions yet.' : 'No requests yet.'}</h2><p>{filter === 'pending' ? 'New session requests will appear here when someone reaches out.' : filter === 'confirmed' ? 'Requests waiting for a time are under Awaiting confirmation.' : 'New booking requests will appear here.'}</p>{filter === 'confirmed' && <button type="button" className="admin-text-link" onClick={() => setFilter('pending')}>View awaiting requests <span aria-hidden="true">→</span></button>}</div> : <div className="booking-list">{filtered.map(row => <BookingCard key={row.id} row={row} setupReady={setupReady} mailReady={mailReady} meetReady={row.google_connected ?? meetReady} today={today} />)}</div>}
   </>;
 }
 

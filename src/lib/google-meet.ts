@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 /**
  * Creates a Google Calendar event with a Google Meet conference link.
  * Server-only: uses the therapist's OAuth refresh token.
@@ -44,13 +46,14 @@ async function getAccessToken(): Promise<string> {
   return data.access_token;
 }
 
-export async function createGoogleMeet(event: GoogleMeetEvent): Promise<GoogleMeetResult> {
-  if (!isGoogleMeetConfigured()) throw new Error('Google Meet is not configured.');
+export async function createGoogleMeet(event: GoogleMeetEvent, personalToken?: string): Promise<GoogleMeetResult> {
+  if (!personalToken && !isGoogleMeetConfigured()) throw new Error('Google Meet is not configured.');
 
-  const token = await getAccessToken();
-  const calendarId = process.env.GOOGLE_CALENDAR_ID?.trim() || 'primary';
+  const token = personalToken || await getAccessToken();
+  const calendarId = personalToken ? 'primary' : process.env.GOOGLE_CALENDAR_ID?.trim() || 'primary';
   const timeZone = process.env.GOOGLE_TIMEZONE?.trim() || 'Asia/Kolkata';
   const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?conferenceDataVersion=1&sendUpdates=all`;
+  const eventId = createHash('sha256').update(`manoyuti:${event.requestId}`).digest('hex');
 
   const response = await fetch(url, {
     method: 'POST',
@@ -59,6 +62,7 @@ export async function createGoogleMeet(event: GoogleMeetEvent): Promise<GoogleMe
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      id: eventId,
       summary: event.summary,
       description: event.description,
       start: { dateTime: event.start.toISOString(), timeZone },
@@ -76,12 +80,23 @@ export async function createGoogleMeet(event: GoogleMeetEvent): Promise<GoogleMe
     signal: AbortSignal.timeout(15000)
   });
 
-  if (!response.ok) throw new Error('Google Calendar could not create the meeting.');
-  const data = await response.json() as {
+  let result = response;
+  if (response.status === 409) result = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  if (!result.ok) throw new Error('Google Calendar could not create the meeting.');
+  type EventResult = {
     id?: string;
     hangoutLink?: string;
     conferenceData?: { entryPoints?: Array<{ entryPointType?: string; uri?: string }> };
   };
+  let data = await result.json() as EventResult;
+  // Conference creation can be asynchronous; re-read the same event rather than
+  // creating another event or sending another invitation on a retry.
+  for (let attempt = 0; attempt < 3 && !data.hangoutLink && !data.conferenceData?.entryPoints?.some(point => point.entryPointType === 'video'); attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const current = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (!current.ok) break;
+    data = await current.json() as EventResult;
+  }
   const meetLink = data.hangoutLink || data.conferenceData?.entryPoints?.find(point => point.entryPointType === 'video')?.uri;
   if (!meetLink || !/^https:\/\//.test(meetLink)) throw new Error('Google Calendar did not return a Meet link.');
 

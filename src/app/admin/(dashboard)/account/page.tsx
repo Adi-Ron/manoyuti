@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminAccountPage() {
   const admin = await getStaffUser();
   if (!admin) redirect('/admin/login');
+  if (!admin.onboardingComplete) redirect('/admin/onboarding');
 
   return (
     <>

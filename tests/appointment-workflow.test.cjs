@@ -10,7 +10,7 @@ function load(relativePath, replacements = {}) {
   const compiled = new Module(filename, module);
   compiled.paths = module.paths;
   const originalRequire = compiled.require.bind(compiled);
-  compiled.require = name => replacements[name] ?? (name === '@/lib/request-origin' ? load('../src/lib/request-origin.ts') : null) ?? (['./psychologists', '@/lib/psychologists'].includes(name) ? load('../src/lib/psychologists.ts') : originalRequire(name));
+  compiled.require = name => replacements[name] ?? (name === '@/lib/request-origin' ? load('../src/lib/request-origin.ts') : null) ?? (['./psychologists', '@/lib/psychologists'].includes(name) ? load('../src/lib/psychologists.ts') : (name.startsWith('./') && fs.existsSync(path.resolve(path.dirname(filename), name + '.ts')) ? load(path.resolve(path.dirname(filename), name + '.ts')) : originalRequire(name)));
   compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
   return compiled.exports;
 }
@@ -198,7 +198,7 @@ test('psychologists cannot confirm another psychologist’s request; email-free 
 
 test('psychologists cannot notify another psychologist’s client by guessing a booking ID',async()=>{
   const {db}=database({...row(),psychologist_id:id});let sends=0;
-  const {POST}=load('../src/app/api/admin/bookings/[id]/notify/route.ts',{'@/lib/staff':{getStaffUser:async()=>({role:'psychologist',user:{id:'99999999-2222-4333-8444-555555555555'}})},'@/lib/supabase/service':{createServiceClient:()=>db},'@/lib/booking-mail':{sendTherapistBookingNotification:async()=>{sends++;return {status:'sent'};}}});
+  const {POST}=load('../src/app/api/admin/bookings/[id]/notify/route.ts',{'@/lib/staff':{getStaffUser:async()=>({role:'psychologist',onboardingComplete:true,user:{id:'99999999-2222-4333-8444-555555555555'}})},'@/lib/supabase/service':{createServiceClient:()=>db},'@/lib/booking-mail':{sendTherapistBookingNotification:async()=>{sends++;return {status:'sent'};}}});
   const response=await POST(new Request(`https://manoyuti.example/api/admin/bookings/${id}/notify`,{method:'POST',headers:{origin:'https://manoyuti.example'}}),{params:{id}});
   assert.equal(response.status,404);assert.equal(sends,0);
 });

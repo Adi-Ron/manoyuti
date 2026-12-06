@@ -607,3 +607,6 @@
 .psychologist-choices { margin-top: 20px; }
 .psychologist-choices .choice span { white-space: normal; line-height: 1.6; }
 .psychologist-retry { border: 0; padding: 4px; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
+
+.psychologist-choice-photo { border-radius: 50%; object-fit: cover; margin-bottom: 12px; }
+.psychologist-specialisation { font-weight: 600; color: #526346; }

@@ -10,6 +10,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     if (!isSameOrigin(request)) return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
     const staff = await getStaffUser();
     if (!staff) return NextResponse.json({ error: 'Please sign in to your practice workspace.' }, { status: 401 });
+    if (staff.role === 'psychologist' && !staff.onboardingComplete) return NextResponse.json({ error: 'Complete your profile setup before managing sessions.' }, { status: 403 });
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.id)) return NextResponse.json({ error: 'Invalid booking request.' }, { status: 400 });
     const text = await request.text();
     if (text.length > 4000) return NextResponse.json({ error: 'Please keep appointment details brief.' }, { status: 413 });
