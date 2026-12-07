@@ -487,3 +487,50 @@ test("editor JSON requests are bounded while streaming and reject invalid object
     { title: "safe" },
   );
 });
+
+test("missing or inaccessible editor pages use not-found handling while database failures remain errors", async () => {
+  const { JournalError } = load("src/lib/journal-access.ts");
+  for (const file of [
+    "src/app/editor/(workspace)/articles/[id]/page.tsx",
+    "src/app/editor/(workspace)/preview/[id]/page.tsx",
+  ]) {
+    for (const status of [404, 503]) {
+      const missing = new Error("synthetic not-found boundary"),
+        failure = new JournalError("Synthetic unavailable article", status);
+      const page = load(file, {
+        "next/navigation": {
+          notFound: () => {
+            throw missing;
+          },
+          redirect: () => {
+            throw new Error("Unexpected redirect");
+          },
+        },
+        "@/lib/journal-access": {
+          getJournalActor: async () => ({ user: { id: authorId } }),
+          ownedJournalPost: async () => {
+            throw failure;
+          },
+          JournalError,
+        },
+        "./journal-access": {
+          ownedJournalPost: async () => {
+            throw failure;
+          },
+          JournalError,
+        },
+        "@/lib/supabase/service": { createServiceClient: () => ({}) },
+        "./WritingEditor": { WritingEditor: () => null },
+        "@/components/journal/ArticleView": { ArticleView: () => null },
+        "@/lib/privacy-audit": { auditAccess: async () => {} },
+      });
+      await assert.rejects(
+        page.default({
+          params: Promise.resolve({ id: postId }),
+          searchParams: Promise.resolve({}),
+        }),
+        (e) => e === (status === 404 ? missing : failure),
+      );
+    }
+  }
+});

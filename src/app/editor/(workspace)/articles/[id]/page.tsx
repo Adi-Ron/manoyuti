@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { getJournalActor, ownedJournalPost } from "@/lib/journal-access";
+import { getJournalActor } from "@/lib/journal-access";
+import { ownedJournalPage } from "@/lib/journal-page";
 import { createServiceClient } from "@/lib/supabase/service";
 import { JOURNAL_UUID } from "@/lib/journal-content";
 import { WritingEditor } from "./WritingEditor";
@@ -15,7 +16,7 @@ export default async function WritingPage({
   if (!actor) redirect("/editor/login");
   if (!JOURNAL_UUID.test(id)) notFound();
   const db = createServiceClient();
-  const post = await ownedJournalPost(db, actor, id);
+  const post = await ownedJournalPage(db, actor, id);
   const versions = await db
     .from("journal_versions")
     .select("id,revision,action,created_at")

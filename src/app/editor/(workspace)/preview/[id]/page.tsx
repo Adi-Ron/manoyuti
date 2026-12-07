@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { getJournalActor, ownedJournalPost } from "@/lib/journal-access";
+import { getJournalActor } from "@/lib/journal-access";
+import { ownedJournalPage } from "@/lib/journal-page";
 import { createServiceClient } from "@/lib/supabase/service";
 import { validateJournalDraft, JOURNAL_UUID } from "@/lib/journal-content";
 import { ArticleView } from "@/components/journal/ArticleView";
@@ -23,7 +24,7 @@ export default async function Preview({
   if (!a) redirect("/editor/login");
   if (!JOURNAL_UUID.test(id)) notFound();
   const db = createServiceClient(),
-    post = await ownedJournalPost(db, a, id);
+    post = await ownedJournalPage(db, a, id);
   let payload = post.draft,
     label = "Current draft";
   if (version) {
