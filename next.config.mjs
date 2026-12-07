@@ -1,17 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
-  optimizeFonts: false,
+  output: "standalone",
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: '*.supabase.co' },
-      { protocol: 'https', hostname: 'fonts.googleapis.com' },
-      { protocol: 'https', hostname: 'fonts.gstatic.com' }
-    ]
+      { protocol: "https", hostname: "*.supabase.co" },
+      { protocol: "https", hostname: "fonts.googleapis.com" },
+      { protocol: "https", hostname: "fonts.gstatic.com" },
+    ],
   },
   experimental: {
-    optimizePackageImports: ['@supabase/supabase-js']
-  }
+    optimizePackageImports: ["@supabase/supabase-js"],
+  },
 };
 
 export default nextConfig;

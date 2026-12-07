@@ -1,9 +1,14 @@
-import './admin.css';
+import "./admin.css";
+import "@/styles/confidential-scheduling.css";
 
 export const metadata = {
-  robots: { index: false, follow: false }
+  robots: { index: false, follow: false },
 };
 
-export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+export default function AdminRootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return <div className="admin-root">{children}</div>;
 }

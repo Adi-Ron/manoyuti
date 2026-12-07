@@ -1,48 +1,70 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { useState } from "react";
 
 export function PasswordForm() {
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     setDone(false);
 
-    if (password.length < 8) {
-      setError('Use at least 8 characters.');
+    if (password.length < 12) {
+      setError("Use at least 12 characters.");
       return;
     }
     if (password !== confirm) {
-      setError('The two passwords do not match.');
+      setError("The two passwords do not match.");
       return;
     }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    let failed = false;
+    try {
+      const response = await fetch("/api/staff/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      failed = !response.ok;
+    } catch {
+      failed = true;
+    }
     setLoading(false);
 
-    if (updateError) {
-      setError(updateError.message);
+    if (failed) {
+      setError(
+        "Your password could not be updated. Verify your session and try again.",
+      );
       return;
     }
 
     setDone(true);
-    setPassword('');
-    setConfirm('');
+    setPassword("");
+    setConfirm("");
   };
 
   return (
-    <form className="admin-form" onSubmit={handleSubmit} style={{ maxWidth: 440 }}>
-      {error && <div className="admin-error" role="alert">{error}</div>}
-      {done && <div className="admin-success" role="status">Password updated.</div>}
+    <form
+      className="admin-form"
+      onSubmit={handleSubmit}
+      style={{ maxWidth: 440 }}
+    >
+      {error && (
+        <div className="admin-error" role="alert">
+          {error}
+        </div>
+      )}
+      {done && (
+        <div className="admin-success" role="status">
+          Password updated.
+        </div>
+      )}
 
       <div className="field">
         <label htmlFor="new-password">New password</label>
@@ -52,7 +74,7 @@ export function PasswordForm() {
           autoComplete="new-password"
           required
           value={password}
-          onChange={e => setPassword(e.target.value)}
+          onChange={(e) => setPassword(e.target.value)}
         />
       </div>
       <div className="field">
@@ -63,12 +85,12 @@ export function PasswordForm() {
           autoComplete="new-password"
           required
           value={confirm}
-          onChange={e => setConfirm(e.target.value)}
+          onChange={(e) => setConfirm(e.target.value)}
         />
       </div>
       <div className="admin-actions">
         <button className="btn" type="submit" disabled={loading}>
-          {loading ? 'Updating…' : 'Update password'}
+          {loading ? "Updating…" : "Update password"}
         </button>
       </div>
     </form>
