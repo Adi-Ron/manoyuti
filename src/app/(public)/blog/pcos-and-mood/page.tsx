@@ -1,8 +1,9 @@
+import { LegacyArticle, legacyArticleMetadata } from '@/components/journal/LegacyArticle';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BlogAudioPlayer } from '@/components/ui/BlogAudioPlayer';
 
-export const metadata: Metadata = {
+const LEGACY_METADATA: Metadata = {
   title: 'PCOS, Hormones and Anxiety | Manoyuti Bengaluru',
   description: 'How Polycystic Ovary Syndrome influences emotional health, the neurobiology of PCOS anxiety, and compassionate psychological care in Bengaluru.',
   keywords: ['PCOS anxiety India', 'PCOS mental health Bengaluru', 'hormonal mood swings therapy', 'women psychologist Bengaluru'],
@@ -13,13 +14,16 @@ export const metadata: Metadata = {
   }
 };
 
+export const dynamic = 'force-dynamic';
+export async function generateMetadata() { return legacyArticleMetadata('pcos-and-mood', LEGACY_METADATA); }
+
 const ARTICLE_TEXT = `
 Women diagnosed with Polycystic Ovary Syndrome across India are routinely handed a prescription for birth control, told to "just lose weight", and sent out the clinic door. Almost nobody warns them about the psychological storm that accompanies it. When insulin resistance is present, compensatory spikes in insulin stimulate androgen production. Chronic low-grade inflammation causes microglial activation in the brain, impairing serotonin synthesis and precipitating sudden anxiety. Healing requires moving away from punishing diets and embracing mind-body regulation.
 `;
 
 export default function PCOSArticlePage() {
   return (
-    <>
+    <LegacyArticle slug="pcos-and-mood">
       <section className="pagehead">
         <div className="wrap">
           <div className="txt">
@@ -108,6 +112,6 @@ export default function PCOSArticlePage() {
           </div>
         </article>
       </section>
-    </>
+    </LegacyArticle>
   );
 }

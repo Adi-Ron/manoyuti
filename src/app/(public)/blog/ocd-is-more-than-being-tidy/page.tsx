@@ -1,8 +1,9 @@
+import { LegacyArticle, legacyArticleMetadata } from '@/components/journal/LegacyArticle';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BlogAudioPlayer } from '@/components/ui/BlogAudioPlayer';
 
-export const metadata: Metadata = {
+const LEGACY_METADATA: Metadata = {
   title: 'Why OCD is Much More Than Being Neat | Manoyuti Bengaluru',
   description: 'Dispelling myths about Obsessive-Compulsive Disorder, understanding intrusive thoughts, and how Exposure and Response Prevention (ERP) brings recovery.',
   keywords: ['OCD therapy Bengaluru', 'ERP treatment India', 'intrusive thoughts therapy', 'psychologist Bengaluru OCD'],
@@ -13,13 +14,16 @@ export const metadata: Metadata = {
   }
 };
 
+export const dynamic = 'force-dynamic';
+export async function generateMetadata() { return legacyArticleMetadata('ocd-is-more-than-being-tidy', LEGACY_METADATA); }
+
 const ARTICLE_TEXT = `
 Saying "I'm so OCD about organizing my bookshelf" trivializes one of the most agonizing mental health conditions known to psychiatric medicine. True OCD is not a quirky personality trait—it is an exhausting psychological battle. People with OCD experience thoughts that are ego-dystonic—meaning the thoughts are the exact opposite of what the person values or wants. The global gold standard treatment for OCD is Exposure and Response Prevention (ERP). In ERP, under close clinical supervision, we gently expose you to the trigger without performing the neutralizing compulsion, allowing your brain to habituate and realize thoughts cannot harm you.
 `;
 
 export default function OCDArticlePage() {
   return (
-    <>
+    <LegacyArticle slug="ocd-is-more-than-being-tidy">
       <section className="pagehead">
         <div className="wrap">
           <div className="txt">
@@ -111,6 +115,6 @@ export default function OCDArticlePage() {
           </div>
         </article>
       </section>
-    </>
+    </LegacyArticle>
   );
 }

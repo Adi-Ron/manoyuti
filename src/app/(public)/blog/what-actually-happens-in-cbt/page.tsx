@@ -1,8 +1,9 @@
+import { LegacyArticle, legacyArticleMetadata } from '@/components/journal/LegacyArticle';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BlogAudioPlayer } from '@/components/ui/BlogAudioPlayer';
 
-export const metadata: Metadata = {
+const LEGACY_METADATA: Metadata = {
   title: 'What Actually Happens in CBT? | Manoyuti Therapy Bengaluru',
   description: 'A comprehensive, step-by-step walkthrough of cognitive behavioural therapy sessions, techniques, and clinical evidence by psychologist Isha Tiwari in Bengaluru.',
   keywords: ['CBT therapy Bengaluru', 'Cognitive behavioural therapy India', 'anxiety therapy', 'how CBT works', 'psychologist Bengaluru'],
@@ -13,13 +14,16 @@ export const metadata: Metadata = {
   }
 };
 
+export const dynamic = 'force-dynamic';
+export async function generateMetadata() { return legacyArticleMetadata('what-actually-happens-in-cbt', LEGACY_METADATA); }
+
 const ARTICLE_TEXT = `
 Cognitive behavioural therapy, or CBT, is built on an empirically tested principle: the way we interpret a situation shapes how we feel in our body and what we do next. When those interpretations become rigid or catastrophic, they can keep anxiety, panic, or low mood going long after the original trigger has passed. In the first few sessions, your therapist works with you to understand your triggers and build a formulation. In the middle sessions, you practice cognitive restructuring and behavioral experiments. By the final sessions, you consolidate relapse-prevention tools to become your own therapist.
 `;
 
 export default function CBTArticlePage() {
   return (
-    <>
+    <LegacyArticle slug="what-actually-happens-in-cbt">
       <section className="pagehead">
         <div className="wrap">
           <div className="txt">
@@ -124,6 +128,6 @@ export default function CBTArticlePage() {
           </div>
         </article>
       </section>
-    </>
+    </LegacyArticle>
   );
 }

@@ -26,18 +26,41 @@ export const getStaffIdentity = cache(async () => {
       user.id,
     );
     if (
-      !psychologist?.is_active ||
-      psychologist.email.toLowerCase() !== user.email?.toLowerCase()
+      psychologist?.is_active &&
+      psychologist.email.toLowerCase() === user.email?.toLowerCase()
+    )
+      return {
+        user,
+        profile: null,
+        role: "psychologist" as const,
+        email: psychologist.email,
+        name: psychologist.full_name,
+        psychologist,
+        onboardingComplete: Boolean(psychologist.onboarding_completed_at),
+      };
+  } catch {
+    /* Editorial membership is a separate role, checked below. */
+  }
+  try {
+    const { data, error } = await createServiceClient()
+      .from("blog_editors")
+      .select("id,email,full_name,is_active")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (
+      error ||
+      !data?.is_active ||
+      data.email.toLowerCase() !== user.email?.toLowerCase()
     )
       return null;
     return {
       user,
       profile: null,
-      role: "psychologist" as const,
-      email: psychologist.email,
-      name: psychologist.full_name,
-      psychologist,
-      onboardingComplete: Boolean(psychologist.onboarding_completed_at),
+      role: "editor" as const,
+      email: data.email,
+      name: data.full_name,
+      psychologist: null,
+      onboardingComplete: true,
     };
   } catch {
     return null;
@@ -46,5 +69,7 @@ export const getStaffIdentity = cache(async () => {
 
 export const getStaffUser = cache(async () => {
   const staff = await getStaffIdentity();
-  return staff && (await staffSessionValid(staff.user.id)) ? staff : null;
+  // Existing practice routes treat non-psychologists as administrators. Never return editorial-only users here.
+  if (!staff || staff.role === "editor") return null;
+  return (await staffSessionValid(staff.user.id)) ? staff : null;
 });

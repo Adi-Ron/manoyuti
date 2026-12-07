@@ -67,5 +67,7 @@ export const config = {
     "/booking/:path*",
     "/api/booking/:path*",
     "/api/jobs/:path*",
+    "/editor/:path*",
+    "/api/editor/:path*",
   ],
 };

@@ -1,8 +1,9 @@
+import { LegacyArticle, legacyArticleMetadata } from '@/components/journal/LegacyArticle';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BlogAudioPlayer } from '@/components/ui/BlogAudioPlayer';
 
-export const metadata: Metadata = {
+const LEGACY_METADATA: Metadata = {
   title: 'How to Write a Clinical Case History | Manoyuti Bengaluru',
   description: 'A complete clinical guide for psychology interns and students in Bengaluru on structuring intake notes, MSE, and 5P biopsychosocial case formulations.',
   keywords: ['clinical case history psychology', 'MSE mental status exam India', 'psychology internship Bengaluru', 'case formulation tutorial'],
@@ -13,13 +14,16 @@ export const metadata: Metadata = {
   }
 };
 
+export const dynamic = 'force-dynamic';
+export async function generateMetadata() { return legacyArticleMetadata('writing-case-history', LEGACY_METADATA); }
+
 const ARTICLE_TEXT = `
 One of the most common complaints clinical supervisors in Bengaluru hospitals and clinics have about intern reports is this: "This is a transcript, not a case history." A professional clinical case history is an interpretive document that links presenting symptoms to predisposing vulnerabilities, triggers, and maintaining factors. Using the 5P biopsychosocial framework—Presenting, Predisposing, Precipitating, Perpetuating, and Protective factors—interns can structure ethical, professional reports that earn supervisor respect and pass ethics boards.
 `;
 
 export default function CaseHistoryArticlePage() {
   return (
-    <>
+    <LegacyArticle slug="writing-case-history">
       <section className="pagehead">
         <div className="wrap">
           <div className="txt">
@@ -129,6 +133,6 @@ export default function CaseHistoryArticlePage() {
           </div>
         </article>
       </section>
-    </>
+    </LegacyArticle>
   );
 }

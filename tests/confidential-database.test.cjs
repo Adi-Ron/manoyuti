@@ -21,6 +21,7 @@ async function database() {
     "20261204070238_psychologist_accounts.sql",
     "20261206050038_psychologist_onboarding_calendar.sql",
     "20261207075543_confidential_scheduling.sql",
+    "20261207102645_blog_publishing.sql",
   ])
     await pg.exec(
       fs.readFileSync(

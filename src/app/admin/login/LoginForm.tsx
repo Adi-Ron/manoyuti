@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-export function LoginForm() {
+export function LoginForm({ journal = false }: { journal?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,7 +50,7 @@ export function LoginForm() {
           ? "/admin/security"
           : session.onboardingComplete === false
             ? "/admin/onboarding"
-            : "/admin",
+            : session.destination || "/admin",
       );
       router.refresh();
     } catch {
@@ -73,11 +73,14 @@ export function LoginForm() {
           </span>
         </Link>
 
-        <span className="admin-eyebrow">Your practice workspace</span>
+        <span className="admin-eyebrow">
+          {journal ? "The journal workspace" : "Your practice workspace"}
+        </span>
         <h1>Welcome back.</h1>
         <p>
-          For the practice team and psychologists. Sign in to manage your
-          session requests.
+          {journal
+            ? "Sign in to write, preview and publish thoughtful articles."
+            : "For the practice team and psychologists. Sign in to manage your session requests."}
         </p>
 
         {!configured && (

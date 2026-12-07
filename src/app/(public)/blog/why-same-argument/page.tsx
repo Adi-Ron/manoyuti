@@ -1,8 +1,9 @@
+import { LegacyArticle, legacyArticleMetadata } from '@/components/journal/LegacyArticle';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BlogAudioPlayer } from '@/components/ui/BlogAudioPlayer';
 
-export const metadata: Metadata = {
+const LEGACY_METADATA: Metadata = {
   title: 'Why Do Couples Keep Having the Same Argument? | Manoyuti Bengaluru',
   description: 'Understanding recurring partner conflicts, attachment loops, and Emotionally Focused Therapy (EFT) principles by couples therapist Isha Tiwari in Bengaluru.',
   keywords: ['couples therapy Bengaluru', 'relationship counselling India', 'EFT couples therapy', 'why couples fight'],
@@ -13,13 +14,16 @@ export const metadata: Metadata = {
   }
 };
 
+export const dynamic = 'force-dynamic';
+export async function generateMetadata() { return legacyArticleMetadata('why-same-argument', LEGACY_METADATA); }
+
 const ARTICLE_TEXT = `
 It usually starts with something trivial—a text message not replied to, wet towels left on the bed, or plans made with in-laws without asking. Within four minutes, both partners are shouting or giving each other the freezing silent treatment. In Emotionally Focused Couples Therapy, we separate the fight into two layers: the soft vulnerable emotion underneath, and the protective reactive armor that comes out in anger. When couples learn to externalize the cycle—seeing the cycle itself as the shared enemy rather than each other—real emotional safety returns.
 `;
 
 export default function SameArgumentArticlePage() {
   return (
-    <>
+    <LegacyArticle slug="why-same-argument">
       <section className="pagehead">
         <div className="wrap">
           <div className="txt">
@@ -104,6 +108,6 @@ export default function SameArgumentArticlePage() {
           </div>
         </article>
       </section>
-    </>
+    </LegacyArticle>
   );
 }

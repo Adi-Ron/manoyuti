@@ -89,7 +89,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        destination: staff.onboardingComplete ? "/admin" : "/admin/onboarding",
+        destination:
+          staff.role === "editor"
+            ? "/editor"
+            : staff.onboardingComplete
+              ? "/admin"
+              : "/admin/onboarding",
       },
       { headers: PRIVATE_HEADERS },
     );

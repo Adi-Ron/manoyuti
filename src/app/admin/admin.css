@@ -779,3 +779,8 @@ a.admin-card:hover {
 .psychologist-specialisation { font-weight: 600; color: #526346; }
 @media(max-width: 1050px) { .calendar-content { grid-template-columns: minmax(0, 1fr); } .calendar-agenda { border-left: 0; padding: 22px 0 0; border-top: 1px solid var(--line); } }
 @media(max-width: 600px) { .onboarding-page > header { margin-bottom: 34px; } .profile-fields { grid-template-columns: minmax(0, 1fr); } .profile-photo-row { align-items: flex-start; gap: 14px; } .profile-photo, .profile-photo-placeholder { flex-basis: 72px; width: 72px; height: 72px; } .calendar-connection { flex-direction: column; align-items: stretch; padding: 22px; gap: 20px; } .calendar-days > button { min-height: 54px; padding: 6px; font-size: .85rem; } .calendar-days, .calendar-weekdays { gap: 4px; } .calendar-count-label { display: none; } .profile-finish-actions { align-items: stretch; flex-direction: column; } }
+/* Editorial accounts have no access to clinical records. */
+.editor-people{margin-top:40px}
+.editor-people-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 0;border-bottom:1px solid #dedbd1}
+.editor-people-row small{display:block;color:#666d60;margin-top:5px}
+@media(max-width:600px){.editor-people-row{align-items:flex-start;flex-direction:column}}

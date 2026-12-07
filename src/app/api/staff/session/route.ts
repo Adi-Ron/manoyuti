@@ -17,6 +17,12 @@ export async function GET() {
   return NextResponse.json(
     {
       role: staff.role,
+      destination:
+        staff.role === "editor"
+          ? "/editor"
+          : staff.onboardingComplete
+            ? "/admin"
+            : "/admin/onboarding",
       onboardingComplete: staff.onboardingComplete,
       mfaRequired: !verified,
     },

@@ -1,8 +1,9 @@
+import { LegacyArticle, legacyArticleMetadata } from '@/components/journal/LegacyArticle';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BlogAudioPlayer } from '@/components/ui/BlogAudioPlayer';
 
-export const metadata: Metadata = {
+const LEGACY_METADATA: Metadata = {
   title: 'Exam Stress, Anxiety and Broken Sleep | Manoyuti Bengaluru',
   description: 'Evidence-based psychology strategies for students and competitive exam aspirants in Bengaluru to manage exam anxiety and protect restorative sleep.',
   keywords: ['exam stress India', 'student mental health Bengaluru', 'sleep anxiety', 'psychologist for students Bengaluru'],
@@ -13,13 +14,16 @@ export const metadata: Metadata = {
   }
 };
 
+export const dynamic = 'force-dynamic';
+export async function generateMetadata() { return legacyArticleMetadata('exam-stress-and-sleep', LEGACY_METADATA); }
+
 const ARTICLE_TEXT = `
 Across Bengaluru and India, intense academic pressure frequently turns sleep into the first sacrificial lamb. Students are told to wake up at 4 AM or stay up late with energy drinks. But neuroscience tells us the exact opposite. When you sleep, your hippocampus replays the day’s learning, transferring concepts into long-term neocortical memory stores. When you pull an all-nighter, this transfer mechanism breaks down. You may recognize answers on paper, but your recall speed drops by up to 35 percent.
 `;
 
 export default function ExamStressBlogPage() {
   return (
-    <>
+    <LegacyArticle slug="exam-stress-and-sleep">
       <section className="pagehead">
         <div className="wrap">
           <div className="txt">
@@ -119,6 +123,6 @@ export default function ExamStressBlogPage() {
           </div>
         </article>
       </section>
-    </>
+    </LegacyArticle>
   );
 }
