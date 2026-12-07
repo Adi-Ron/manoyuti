@@ -15,6 +15,8 @@ The new migration creates separate editorial tables. It does not delete bookings
 
 Read-only checks on 7 December 2026 returned `PGRST205` for `privacy_audit`, `blog_editors` and `journal_posts`: those schemas were not yet available in the configured project. SQL was verified in local PostgreSQL tests, including running it after the existing migrations.
 
+If an earlier copy failed with `valid_appointment_range`, fetch the updated confidentiality SQL and rerun the complete transaction in a fresh query. The corrected file fills existing appointment end times before installing the range and plaintext-note checks. It preserves existing appointment start times, statuses and notes. When the complete original transaction fails, its schema changes roll back; no standalone `UPDATE` or table deletion is needed. Existing overlapping appointments still stop the migration for explicit review.
+
 ## 2. Prepare the existing articles
 
 Keep the existing local Supabase URL/service key in `.env.local`; never commit it. First verify conversion without writing to the database:

@@ -17,14 +17,18 @@ alter table public.booking_requests
   add column calendar_consent boolean not null default false,
   add column client_request_id uuid unique,
   add column revision integer not null default 1;
--- Existing plaintext notes can be backfilled, but the application cannot create new ones.
-alter table public.booking_requests add constraint no_new_plaintext_booking_notes check(note is null) not valid;
-alter table public.booking_requests add constraint valid_appointment_range check(scheduled_at is null or (scheduled_end is not null and scheduled_end>scheduled_at));
 
 -- Existing appointments get conservative service-specific durations and a 10-minute buffer.
 update public.booking_requests set scheduled_end = scheduled_at +
   make_interval(mins => case service_type when 'couples' then 85 when 'assessment' then 70 when 'fertility' then 70 else 60 end)
 where scheduled_at is not null;
+
+-- Install checks after backfilling old rows. NOT VALID still checks every updated row,
+-- so installing the note check earlier would reject this update on legacy notes.
+-- The transaction retains the ALTER TABLE lock throughout; no unguarded writes can interleave.
+-- Existing notes are preserved for the separate encryption backfill.
+alter table public.booking_requests add constraint no_new_plaintext_booking_notes check(note is null) not valid;
+alter table public.booking_requests add constraint valid_appointment_range check(scheduled_at is null or (scheduled_end is not null and scheduled_end>scheduled_at));
 
 -- If old appointments already overlap, stop with an actionable message instead of removing them.
 do $$ begin

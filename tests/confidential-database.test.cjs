@@ -6,7 +6,7 @@ const { PGlite } = require("@electric-sql/pglite");
 const { btree_gist } = require("@electric-sql/pglite/contrib/btree_gist");
 const { randomUUID } = require("node:crypto");
 
-async function database() {
+async function database({ beforeConfidential } = {}) {
   const pg = new PGlite({ extensions: { btree_gist } });
   await pg.exec(`create schema auth;create schema storage;create schema extensions;create role anon;create role authenticated;create role service_role bypassrls;
  create table auth.users(id uuid primary key);create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);create function auth.uid() returns uuid language sql as 'select null::uuid';
@@ -17,18 +17,26 @@ async function database() {
     .replace('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";', "")
     .replaceAll("uuid_generate_v4()", "gen_random_uuid()");
   await pg.exec(base);
-  for (const migration of [
-    "20261204070238_psychologist_accounts.sql",
-    "20261206050038_psychologist_onboarding_calendar.sql",
-    "20261207075543_confidential_scheduling.sql",
-    "20261207102645_blog_publishing.sql",
-  ])
-    await pg.exec(
-      fs.readFileSync(
-        path.resolve(__dirname, "../supabase/migrations", migration),
-        "utf8",
-      ),
-    );
+  try {
+    for (const migration of [
+      "20261204070238_psychologist_accounts.sql",
+      "20261206050038_psychologist_onboarding_calendar.sql",
+      "20261207075543_confidential_scheduling.sql",
+      "20261207102645_blog_publishing.sql",
+    ]) {
+      if (migration === "20261207075543_confidential_scheduling.sql")
+        await beforeConfidential?.(pg);
+      await pg.exec(
+        fs.readFileSync(
+          path.resolve(__dirname, "../supabase/migrations", migration),
+          "utf8",
+        ),
+      );
+    }
+  } catch (error) {
+    await pg.close();
+    throw error;
+  }
   const psy = randomUUID(),
     other = randomUUID();
   for (const id of [psy, other]) {
@@ -53,6 +61,70 @@ async function database() {
   }
   return { pg, psy, other };
 }
+
+test("legacy scheduled bookings and existing notes survive the full confidentiality migration", async () => {
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  const { pg } = await database({
+    beforeConfidential: async (db) => {
+      for (let i = 0; i < ids.length; i++)
+        await db.query(
+          `insert into booking_requests(id,service_type,format,name,email,consent,status,scheduled_at,note) values($1,$2,'Online (video)','Synthetic legacy client','synthetic@example.com',true,$3,$4,$5)`,
+          [
+            ids[i],
+            i === 0 ? "couples" : "individual",
+            i === 0 ? "confirmed" : "pending",
+            i === 0
+              ? "2026-11-01T09:00:00Z"
+              : i === 1
+                ? "2026-11-02T09:00:00Z"
+                : null,
+            i === 1 ? "Synthetic legacy note awaiting encryption" : null,
+          ],
+        );
+    },
+  });
+  try {
+    const rows = (
+      await pg.query(
+        "select id,scheduled_at,scheduled_end,note,status from booking_requests where id=any($1::uuid[])",
+        [ids],
+      )
+    ).rows;
+    assert.equal(rows.length, 3);
+    for (let i = 0; i < 2; i++) {
+      const row = rows.find((r) => r.id === ids[i]);
+      assert.equal(
+        new Date(row.scheduled_end) - new Date(row.scheduled_at),
+        (i === 0 ? 85 : 60) * 60000,
+      );
+      assert.equal(
+        new Date(row.scheduled_at).toISOString(),
+        `2026-11-0${i + 1}T09:00:00.000Z`,
+      );
+    }
+    assert.equal(rows.find((r) => r.id === ids[0]).status, "confirmed");
+    assert.equal(
+      rows.find((r) => r.id === ids[1]).note,
+      "Synthetic legacy note awaiting encryption",
+    );
+    assert.equal(rows.find((r) => r.id === ids[2]).scheduled_end, null);
+    await assert.rejects(
+      pg.query(
+        "update booking_requests set scheduled_end=scheduled_at where id=$1",
+        [ids[0]],
+      ),
+      (e) => e.code === "23514",
+    );
+    await assert.rejects(
+      pg.query("update booking_requests set note='new plaintext' where id=$1", [
+        ids[0],
+      ]),
+      (e) => e.code === "23514",
+    );
+  } finally {
+    await pg.close();
+  }
+});
 test("revoked Auth sessions stop staff access and plaintext notes cannot be reintroduced", async () => {
   const { pg, psy } = await database();
   try {
