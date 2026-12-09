@@ -6,7 +6,7 @@ const CONCERNS = [
   { label: 'Anxiety & overthinking', icon: 'anxiety' },
   { label: 'Low mood', icon: 'mood' },
   { label: 'Stress & burnout', icon: 'stress' },
-  { label: 'Sleep difficulties', icon: 'sleep' },
+  { label: 'PCOD & PCOS', icon: 'womens-health' },
   { label: 'Relationships', icon: 'relationships' },
   { label: 'Grief & loss', icon: 'loss' },
   { label: 'Self-esteem', icon: 'confidence' },

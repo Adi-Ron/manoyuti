@@ -69,31 +69,43 @@ export const APPROACHES = [
 export const FAQ_DATA = [
   {
     q: 'Is what I share confidential?',
+    group: 'care',
     a: 'Yes. What you share stays between you and your therapist, within ethical and legal limits. We explain those limits, such as a serious risk to your safety, in the first session.'
   },
   {
     q: 'Online or in person?',
+    group: 'start',
     a: 'Both. Sessions run online anywhere in India, and in person in Bengaluru.'
   },
   {
     q: 'How long, and how often?',
+    group: 'start',
     a: 'Individual sessions are 50 minutes and couples sessions 60 to 75. Most people start weekly or fortnightly; you decide together in the first session.'
   },
   {
     q: 'Which approaches do you use?',
+    group: 'care',
     a: 'Therapies with strong research support, including CBT, DBT, ACT, EMDR, SFBT, REBT and mindfulness-based therapies, chosen for your needs rather than from a template.'
   },
   {
     q: 'Can you prescribe medication?',
+    group: 'care',
     a: 'No. Psychologists do not prescribe. If medication might help, we can work alongside a psychiatrist, as Isha often does on complex cases.'
   },
   {
     q: "What if I'm not sure therapy is for me?",
+    group: 'start',
     a: "That's a common feeling. Book a first session or send a message: we'll talk through what's going on and whether therapy, an assessment or something else would help most."
   },
   {
     q: 'Do you work with organisations?',
+    group: 'care',
     a: 'Yes. POSH awareness and training, POCSO child-safety programmes, EAP and employee wellness, and custom wellbeing workshops for schools, colleges and workplaces.'
+  },
+  {
+    q: 'Can I talk about periods, PCOD or PCOS?',
+    group: 'start',
+    a: 'Yes. You can talk about how these experiences affect your mood, body image, relationships or daily life. Our focus is emotional wellbeing and coping, alongside medical care from your doctor.'
   }
 ];
 

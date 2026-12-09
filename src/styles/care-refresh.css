@@ -48,12 +48,10 @@
 .care-concern-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 24px; padding: 12px 0 0; margin: 0; list-style: none; }
 .care-concern-grid li { min-width: 0; text-align: center; }
 .care-concern-grid .soft-reveal { display: flex; flex-direction: column; align-items: center; gap: 18px; height: 100%; font-size: .94rem; line-height: 1.45; }
-.care-concern-drawing { display: grid; place-items: center; width: 100px; height: 96px; color: var(--care-olive); position: relative; isolation: isolate; }
-.care-concern-drawing::before { content: ''; position: absolute; z-index: -1; width: 76px; height: 76px; background: #e1e5d8; border-radius: 46% 54% 60% 40% / 52% 43% 57% 48%; transform: rotate(-12deg); }
+.care-concern-drawing { display: grid; place-items: center; width: 96px; height: 96px; flex: 0 0 96px; border-radius: 50%; background: #e1e5d8; color: var(--care-olive); }
 .care-concern-drawing svg { width: 74px; height: 74px; }
-.care-concern-grid li:nth-child(3n + 2) .care-concern-drawing { color: var(--care-blue); }
-.care-concern-grid li:nth-child(3n + 2) .care-concern-drawing::before { background: #e0e6e8; transform: rotate(16deg); }
-.care-concern-grid li:nth-child(3n) .care-concern-drawing::before { background: #e9ddd1; }
+.care-concern-grid li:nth-child(3n + 2) .care-concern-drawing { color: var(--care-blue); background: #e0e6e8; }
+.care-concern-grid li:nth-child(3n) .care-concern-drawing { background: #e9ddd1; }
 .care-support-invitation { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 28px; padding-top: 38px; margin-top: 38px; border-top: 1px solid var(--care-line); text-align: center; }
 .care-support-invitation p { margin: 0; font-size: .92rem; }
 .womens-wellbeing { padding-block: 0 64px; background: var(--care-ground); }
@@ -112,6 +110,37 @@
 .soft-reveal { transition: opacity .65s ease var(--reveal-delay, 0ms), transform .65s cubic-bezier(.2,.65,.3,1) var(--reveal-delay, 0ms); }
 .soft-reveal[data-reveal="waiting"] { opacity: 0; transform: translateY(14px); }
 .soft-reveal[data-reveal="visible"] { opacity: 1; transform: none; }
+.faq-refresh { padding-block: clamp(56px, 6vw, 88px); background: var(--care-paper); }
+.faq-overview { display: flex; align-items: end; justify-content: space-between; gap: 24px 48px; margin-bottom: 36px; }
+.faq-overview > div { max-width: 620px; }
+.faq-overview h2 { margin-bottom: 16px; }
+.faq-overview p { max-width: 54ch; margin: 0; }
+.faq-overview > a { flex: 0 0 auto; }
+.faq-group-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.faq-group { min-width: 0; border: 1px solid var(--care-line); border-radius: 12px; background: #f7f5ef; overflow: hidden; }
+.faq-group:nth-child(2) { background: #f3f6f5; }
+.faq-group header { padding: 28px 28px 22px; border-bottom: 1px solid var(--care-line); }
+.faq-group header h3 { margin: 0 0 8px; font-size: 1.65rem; line-height: 1.2; }
+.faq-group header p { margin: 0; font-size: .86rem; }
+.faq-questions { padding-inline: 28px; }
+.faq-refresh .faq-question { margin: 0; border: 0; border-bottom: 1px solid var(--care-line); border-radius: 0; background: transparent; }
+.faq-refresh .faq-question:last-child { border-bottom: 0; }
+.faq-refresh .faq-question > summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; padding: 20px 0; list-style: none; color: var(--care-ink); font-family: inherit; font-size: .96rem; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.faq-refresh summary::-webkit-details-marker { display: none; }
+.faq-refresh summary::marker { content: ''; }
+.faq-refresh summary:hover { color: var(--care-olive); }
+.faq-refresh summary:focus-visible { outline: 2px solid var(--care-blue); outline-offset: -2px; border-radius: 4px; }
+.faq-toggle { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; color: var(--care-olive); background: #e7ecdf; border-radius: 50%; transition: transform .2s ease; }
+.faq-toggle svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.faq-question[open] .faq-toggle { transform: rotate(45deg); }
+.faq-refresh .faq-question[open] > .faq-answer { margin: 0; padding: 0 36px 24px 0; animation: faq-answer-in .22s ease; }
+.faq-answer p { margin: 0; font-size: .9rem; line-height: 1.75; }
+.faq-support-note { display: flex; gap: 14px; align-items: start; margin-top: 28px; padding: 20px 24px; border: 1px solid #d4dfe2; border-radius: 10px; background: #eaf0f2; color: var(--care-blue); }
+.faq-support-symbol { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; margin-top: 2px; border: 1px solid currentColor; border-radius: 50%; font-family: Georgia, serif; font-size: .9rem; }
+.faq-support-note strong { font-size: .86rem; font-weight: 600; }
+.faq-support-note p { max-width: none; margin: 4px 0 0; color: #4b606b; font-size: .84rem; line-height: 1.65; }
+.faq-support-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@keyframes faq-answer-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 /* Let the final invitation meet the footer without an empty colour band. */
 #content:has(.care-services) + .footer,
 #content:has(.contact-page-refresh) + .footer { margin-top: 0; }
@@ -123,6 +152,8 @@
   .enquiry-name-email { grid-template-columns: 1fr; gap: 0; }
 }
 @media (max-width: 760px) {
+  .faq-overview { flex-direction: column; align-items: start; gap: 12px; margin-bottom: 24px; }
+  .faq-group-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .home-practice-grid, .enquiry-layout { grid-template-columns: minmax(0, 1fr); }
   .home-practice-grid { gap: 18px; }
   .care-service-panel article { padding: 28px; }
@@ -149,15 +180,19 @@
   .womens-wellbeing-drawing svg { width: 62px; height: 62px; }
 }
 @media (max-width: 480px) {
+  .faq-group header { padding: 24px 20px 20px; }
+  .faq-questions { padding-inline: 20px; }
+  .faq-refresh .faq-question > summary { gap: 14px; min-height: 72px; font-size: .9rem; }
+  .faq-refresh .faq-question[open] > .faq-answer { padding-right: 0; }
+  .faq-support-note { padding: 18px; gap: 12px; }
   .home-care .wrap { padding-inline: 22px; }
   .home-care h2 { font-size: 2.1rem; }
   .enquiry-introduction h2 { font-size: 2.7rem; }
   .home-care-kicker { margin-bottom: 14px; font-size: .67rem; }
   .care-service-panel article { padding: 24px; }
   .care-concern-grid .soft-reveal { font-size: .86rem; gap: 12px; }
-  .care-concern-drawing { width: 88px; height: 84px; }
+  .care-concern-drawing { width: 84px; height: 84px; flex-basis: 84px; }
   .care-concern-drawing svg { width: 66px; height: 66px; }
-  .care-concern-drawing::before { width: 66px; height: 66px; }
   .enquiry-form { padding: 24px 20px; }
   .enquiry-name-email, .contact-details-refresh { grid-template-columns: minmax(0,1fr); gap: 0; }
   .enquiry-send-row { flex-direction: column; align-items: stretch; gap: 12px; }
@@ -168,6 +203,8 @@
   .womens-wellbeing { padding-bottom: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .faq-toggle { transition: none; }
+  .faq-refresh .faq-question[open] > .faq-answer { animation: none; }
   .soft-reveal, .soft-reveal[data-reveal="waiting"], .soft-reveal[data-reveal="visible"] { opacity: 1; transform: none; transition: none; }
   .home-care-link > span, .home-care-button, .enquiry-field :where(input,select,textarea) { transition: none; }
   .home-care-link:hover > span { transform: none; }

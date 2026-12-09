@@ -1,8 +1,5 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import { FAQ_DATA } from '@/lib/utils';
+import { FAQ } from '../_components/FAQ';
 import { WomensWellbeing } from '@/components/sections/WomensWellbeing';
 
 interface TherapyService {
@@ -99,7 +96,7 @@ const CONCERN_CATEGORIES = [
     category: 'Life Transitions & Identity',
     items: [
       'Navigating college-to-career transitions',
-      'Emotional changes around periods & PCOS',
+      'Emotional changes around periods, PCOD & PCOS',
       'Unresolved childhood experiences & trauma',
       'Health anxiety & medical illness coping',
       'Reconnecting with meaning and purpose'
@@ -154,7 +151,6 @@ const FIRST_SESSION_GUIDE = [
 ];
 
 export default function TherapyPage() {
-  const [activeFaq, setActiveFaq] = useState<number | null>(null);
 
   return (
     <div className="care-page care-therapy">
@@ -202,7 +198,7 @@ export default function TherapyPage() {
 
       <section className="care-section care-section-blue" aria-labelledby="journey-h"><div className="wrap"><header className="care-section-head"><span className="care-kicker">The first step can be small</span><h2 id="journey-h">From reaching out to settling in</h2><p>A clear picture of what happens next, so there’s a little less to wonder about.</p></header><ol className="care-timeline">{FIRST_SESSION_GUIDE.map(step => <li key={step.num}><span className="care-step-number" aria-hidden="true">{step.num}</span><div><h3>{step.heading}</h3><p>{step.detail}</p></div></li>)}</ol></div></section>
 
-      <section className="care-section care-faq-section" aria-labelledby="faq-h"><div className="wrap care-split"><header className="care-section-head"><span className="care-kicker">A few things you may wonder</span><h2 id="faq-h">Before we begin</h2><p>Questions are welcome. If you need to know something else, <Link href="/contact/">get in touch</Link>.</p><aside className="care-crisis"><h3>Need immediate support?</h3><p>Manoyuti is not an emergency service. In a crisis, call <a href="tel:14416">Tele-MANAS on 14416</a> or visit your nearest hospital.</p></aside></header><div className="care-faq">{FAQ_DATA.map((item, i) => <div key={item.q} className="care-faq-item"><h3><button type="button" aria-expanded={activeFaq === i} aria-controls={`care-answer-${i}`} onClick={() => setActiveFaq(activeFaq === i ? null : i)}><span>{item.q}</span><span aria-hidden="true">{activeFaq === i ? '−' : '+'}</span></button></h3><div id={`care-answer-${i}`} hidden={activeFaq !== i}><p>{item.a}</p></div></div>)}</div></div></section>
+      <FAQ />
       <section className="care-closing"><div className="wrap"><div><span className="care-kicker">Whenever you feel ready</span><h2>We can take the next step together.</h2><p>Tell us a little about what you need. We’ll reply within 24 hours.</p></div><Link className="clean-btn-primary" href="/booking/">Request a session <span aria-hidden="true">→</span></Link></div></section>
     </div>
   );
