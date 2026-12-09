@@ -5,6 +5,7 @@ import { Reveal } from '@/components/ui/Reveal';
 import { getSiteSettings } from '@/lib/site-settings';
 import { InteriorPages } from '@/components/ui/InteriorPages';
 import '@/styles/interior.css';
+import '@/styles/care-refresh.css';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSiteSettings();

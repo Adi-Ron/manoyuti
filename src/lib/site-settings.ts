@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS = {
   hero_stat4_label: 'Session format',
   hero_stat4_value: 'Online & In-person',
   hero_lead:
-    'Psychotherapy, psychology research and training in Bengaluru and online across India, led by psychologist Isha Tiwari.',
+    'Psychotherapy and psychology research in Bengaluru and online across India, led by psychologist Isha Tiwari.',
   cta_title: 'Taking the first step is often the hardest',
   cta_text: "Send a booking request, call or WhatsApp. We'll reply within 24 hours."
 };

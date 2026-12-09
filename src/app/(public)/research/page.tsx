@@ -62,7 +62,7 @@ const MENTORING_TRACKS = [
     audience: 'Masters & Bachelors Students',
     desc: 'Guidance through your dissertation, from ethics and participant recruitment to analysis and writing.',
     tag: 'Dissertation Track',
-    link: '/training/dissertation-mentoring/'
+    link: '/contact/?interest=Research%20mentoring'
   }
 ];
 

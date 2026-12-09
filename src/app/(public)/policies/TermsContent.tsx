@@ -8,11 +8,11 @@ export function TermsContent() {
       <p>These terms explain how to use the Manoyuti website and request our services. Please read them alongside our <a href="#privacy">privacy policy</a> and <a href="#cancellation">cancellation and rescheduling policy</a>. If anything is unclear, contact us before booking or making a payment.</p>
 
       <h3>Our services and your care</h3>
-      <p>Manoyuti offers psychotherapy, psychological assessments, research and academic mentoring, and psychology training. The website helps you learn about these services and contact the practice. Reading a page or sending an enquiry does not begin a therapeutic relationship, provide a diagnosis, or replace an individual assessment.</p>
+      <p>Manoyuti offers psychotherapy, psychological assessments, research and academic mentoring, and organisational wellbeing programmes. The website helps you learn about these services and contact the practice. Reading a page or sending an enquiry does not begin a therapeutic relationship, provide a diagnosis, or replace an individual assessment.</p>
       <p>Manoyuti is not an emergency service. Do not rely on this website or its forms for urgent help. If you need immediate support, contact an appropriate emergency service or your nearest hospital.</p>
 
       <h3>Who can arrange services</h3>
-      <p>Adults may enquire about services for themselves. If you are under 18, a parent or guardian needs to be involved in arranging sessions. We discuss suitability, consent and any relevant requirements before care begins. Clinical consent, research participation and training arrangements are explained separately; these website terms do not replace that process.</p>
+      <p>Adults may enquire about services for themselves. If you are under 18, a parent or guardian needs to be involved in arranging sessions. We discuss suitability, consent and any relevant requirements before care begins. Clinical consent, research participation and workshop arrangements are explained separately; these website terms do not replace that process.</p>
 
       <h3>Booking requests and appointments</h3>
       <p>A booking form records your preferences. Submitting it does not reserve or confirm an appointment. We review availability and contact you to agree on a time and session format. Your appointment is confirmed once that time is agreed. Please provide accurate contact details and tell us if your availability changes.</p>

@@ -9,11 +9,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `h
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Manoyuti | Psychotherapy, Research and Training in Bengaluru',
+    default: 'Manoyuti | Psychotherapy & Research in Bengaluru',
     template: '%s | Manoyuti'
   },
-  description: 'Manoyuti brings together evidence-based psychotherapy, psychology research and training for students, led by psychologist Isha Tiwari in Bengaluru and online across India.',
-  keywords: ['psychotherapy', 'psychology', 'therapy', 'counselling', 'CBT', 'training', 'research', 'Bengaluru', 'mental health'],
+  description: 'Manoyuti brings together evidence-based psychotherapy, psychology research and support for organisations, led by psychologist Isha Tiwari in Bengaluru and online across India.',
+  keywords: ['psychotherapy', 'psychology', 'therapy', 'counselling', 'CBT', 'research', 'Bengaluru', 'mental health'],
   authors: [{ name: 'Manoyuti' }],
   creator: 'Manoyuti',
   publisher: 'Manoyuti',
@@ -23,8 +23,8 @@ export const metadata: Metadata = {
     locale: 'en_IN',
     url: siteUrl,
     siteName: 'Manoyuti',
-    title: 'Manoyuti | Psychotherapy, Research and Training in Bengaluru',
-    description: 'Manoyuti brings together evidence-based psychotherapy, psychology research and training for students, led by psychologist Isha Tiwari in Bengaluru and online across India.',
+    title: 'Manoyuti | Psychotherapy & Research in Bengaluru',
+    description: 'Manoyuti brings together evidence-based psychotherapy, psychology research and support for organisations, led by psychologist Isha Tiwari in Bengaluru and online across India.',
     images: [
       { url: '/og-image.jpg', width: 1200, height: 630, alt: 'Manoyuti' }
     ]
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Manoyuti',
-    description: 'Evidence-based psychotherapy, psychology research and training in Bengaluru and online across India.',
+    description: 'Evidence-based psychotherapy, psychology research in Bengaluru and online across India.',
     images: ['/og-image.jpg']
   },
   verification: {

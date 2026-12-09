@@ -4,7 +4,6 @@ import type { SiteSettings } from '@/lib/site-settings';
 const EXPLORE = [
   { href: '/therapy/', label: 'Therapy' },
   { href: '/research/', label: 'Research' },
-  { href: '/training/', label: 'Training' },
   { href: '/organisations/', label: 'Organisations' },
   { href: '/blog/', label: 'Blog' }
 ];
@@ -27,7 +26,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               <span className="mk" aria-hidden="true"><span></span></span>
               <span><b>Manoyuti</b><small>Psychology &amp; care</small></span>
             </Link>
-            <p>Evidence-based psychotherapy, psychology research and training, in Bengaluru and online across India.</p>
+            <p>Thoughtful psychotherapy, psychology research and support for organisations, in Bengaluru and online across India.</p>
           </div>
 
           <nav aria-label="Explore">

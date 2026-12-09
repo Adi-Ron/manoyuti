@@ -48,10 +48,10 @@ export function Hero({ settings }: { settings: SiteSettings }) {
       <div className="wrap">
         <div className="hg">
           <div className="txt">
-            <span className="eyebrow" style={{ '--i': 0 }}>Psychotherapy · Research · Training</span>
+            <span className="eyebrow" style={{ '--i': 0 }}>Psychotherapy · Research · Wellbeing</span>
             <h1 id="home-h" style={{ '--i': 1 }}>Evidence,<br /> held with <em>care.</em></h1>
             <p className="lead mut" style={{ '--i': 2 }}>
-              {settings.hero_lead}
+              {settings.hero_lead.replace(/research and training(?: for students)?/gi, 'research')}
             </p>
             <div className="acts" style={{ '--i': 3 }}>
               <Link className="btn" href="/booking/">Book a session <span className="arr" aria-hidden="true">→</span></Link>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { FAQ_DATA } from '@/lib/utils';
+import { WomensWellbeing } from '@/components/sections/WomensWellbeing';
 
 interface TherapyService {
   id: string;
@@ -98,7 +99,7 @@ const CONCERN_CATEGORIES = [
     category: 'Life Transitions & Identity',
     items: [
       'Navigating college-to-career transitions',
-      'PCOS & women’s hormonal mood shifts',
+      'Emotional changes around periods & PCOS',
       'Unresolved childhood experiences & trauma',
       'Health anxiety & medical illness coping',
       'Reconnecting with meaning and purpose'
@@ -189,6 +190,8 @@ export default function TherapyPage() {
           <p className="care-footnote">Not sure which to choose? <Link href="/booking/?service=unsure">Start with “I’m not sure yet.”</Link></p>
         </div>
       </section>
+
+      <WomensWellbeing />
 
       <section className="care-section care-section-tint care-concerns-section" aria-labelledby="concerns-h"><div className="wrap care-split">
         <header className="care-section-head"><span className="care-kicker">There is room for all of it</span><h2 id="concerns-h">You don’t have to carry it alone.</h2><p>You don’t need a diagnosis or a crisis to seek support. Everyday difficulties deserve care, too.</p><Link className="care-text-link" href="/contact/">Ask us a question <span aria-hidden="true">→</span></Link></header>

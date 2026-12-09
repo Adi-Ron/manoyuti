@@ -9,7 +9,6 @@ import type { SiteSettings } from '@/lib/site-settings';
 const navItems = [
   { href: '/therapy/', label: 'Therapy' },
   { href: '/research/', label: 'Research' },
-  { href: '/training/', label: 'Training' },
   { href: '/organisations/', label: 'Organisations' },
   { href: '/blog/', label: 'Blog' },
   { href: '/about/', label: 'About' },

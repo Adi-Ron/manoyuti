@@ -1,8 +1,6 @@
 import Link from 'next/link';
 
 const ROLES = [
-  { name: 'Clinical interns', meta: 'For BA and MA students', desc: 'For BA and MA psychology students: supervised training in assessments, case work and therapy observation.', icon: 'file-text', tint: 't-sage' },
-  { name: 'Research interns', meta: 'For students', desc: 'Help with literature reviews, data analysis and the research behind our blog. Ideal for students interested in qualitative or health psychology.', icon: 'book-open', tint: 't-blush' },
   { name: 'Associate psychologists', meta: 'Part-time, online', desc: 'For qualified psychologists with an MA in Clinical or Counselling Psychology.', icon: 'user', tint: 't-sky' },
   { name: 'Content and outreach', meta: 'Volunteers', desc: 'Help us create research-backed posts, run social media and support events.', icon: 'briefcase', tint: 't-sand' },
 ];
@@ -10,7 +8,6 @@ const ROLES = [
 const GETS = [
   'Close mentorship and regular supervision.',
   'Real exposure to clinical, research and outreach work.',
-  'A certificate and recommendation letter on completion (internships).'
 ];
 
 export default function CareersPage() {
@@ -25,7 +22,7 @@ export default function CareersPage() {
             <Link className="care-button" href="#opportunities">Explore opportunities <span aria-hidden="true">↓</span></Link>
           </div>
           <dl className="care-facts">
-            <div><dt>Opportunities</dt><dd>Internships, associate & volunteer roles</dd></div>
+            <div><dt>Opportunities</dt><dd>Associate & volunteer roles</dd></div>
             <div><dt>Ways of working</dt><dd>Part-time & online</dd></div>
             <div><dt>Shared values</dt><dd>Evidence, empathy & ethical practice</dd></div>
           </dl>

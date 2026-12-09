@@ -31,14 +31,6 @@ export const SERVICES = [
   { id: 'assessment', name: 'Psychological assessment', length: 'Written report', fee: '₹999', icon: 'file-text' },
 ] as const;
 
-export const TRAINING_PROGRAMMES = [
-  { id: 'clinical-internship', name: 'Clinical Internship Programme', for: 'BA and MA psychology students', format: 'Live online, small batch', icon: 'graduation-cap', desc: 'Case history taking, assessments, observation, report writing and supervised exposure to therapy techniques.' },
-  { id: 'therapy-skills-certificate', name: 'Therapy Skills Certificate', for: 'MA students and early-career practitioners', format: 'Live online, small batch', icon: 'award', desc: 'Practical CBT, ACT and SFBT skills through role-plays, case discussions and supervision.' },
-  { id: 'qualitative-research-masterclass', name: 'Qualitative Research Masterclass', for: 'Postgraduate students and researchers', format: 'Live online, small batch', icon: 'book-open', desc: 'Research design, interviews, focus groups, thematic analysis and coding in NVivo.' },
-  { id: 'dissertation-mentoring', name: 'Dissertation Mentoring', for: 'UG, PG and PhD students', format: 'Live online, small batch', icon: 'pen-tool', desc: 'One-to-one support from research question to final write-up.' },
-  { id: 'research-tools-workshop', name: 'Research Tools Workshop', for: 'Students and researchers', format: 'Live online, small batch', icon: 'cpu', desc: 'Survey design in Qualtrics and data analysis in R, SPSS and JAMOVI.' },
-] as const;
-
 export const ORG_PROGRAMMES = [
   { id: 'posh', name: 'POSH awareness and training', for: 'Workplaces', icon: 'shield', desc: 'Clear, practical sessions on prevention, policy and respectful workplace conduct.' },
   { id: 'pocso', name: 'POCSO child-safety programmes', for: 'Schools', icon: 'users', desc: 'Child-safety awareness for staff and caregivers, grounded in the POCSO framework.' },
@@ -98,10 +90,6 @@ export const FAQ_DATA = [
   {
     q: "What if I'm not sure therapy is for me?",
     a: "That's a common feeling. Book a first session or send a message: we'll talk through what's going on and whether therapy, an assessment or something else would help most."
-  },
-  {
-    q: 'What training programmes do you offer?',
-    a: 'Clinical Internship, Therapy Skills Certificate, Qualitative Research Masterclass, Dissertation Mentoring, and Research Tools Workshop. All live online in small batches with certificates on completion.'
   },
   {
     q: 'Do you work with organisations?',

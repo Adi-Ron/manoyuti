@@ -31,13 +31,13 @@ export default function PoliciesPage() {
         <article className="policy-content" aria-label="Practice policies">
           <section className="policy-section" aria-labelledby="privacy">
             <h2 id="privacy">Privacy policy</h2>
-            <p>Manoyuti ("Manoyuti", "we") is a psychotherapy, research and training practice in Bengaluru, Karnataka. This policy explains what personal information we collect, why, and how we protect it. We aim to handle personal data in line with India's Digital Personal Data Protection Act, 2023, and with the ethical standards of our profession.</p>
+            <p>Manoyuti ("Manoyuti", "we") is a psychotherapy, research and organisational wellbeing practice in Bengaluru, Karnataka. This policy explains what personal information we collect, why, and how we protect it. We aim to handle personal data in line with India's Digital Personal Data Protection Act, 2023, and with the ethical standards of our profession.</p>
 
             <h3>What we collect</h3>
             <ul className="policy-list">
               <li><b>When you contact or book with us:</b> your name, email address, the service you're interested in, the times that suit you, and anything you choose to write in your message.</li>
               <li><b>If you become a client:</b> the information in your intake form, notes from your sessions, assessment results and reports, and records of appointments and payments.</li>
-              <li><b>If you join a training programme or event:</b> your name, contact details, institution or course, and attendance and certificate records.</li>
+              <li><b>If you join a workshop or event:</b> your name, contact details, institution or course, and attendance and certificate records.</li>
             </ul>
 
             <h3>How this website handles your information</h3>
@@ -55,7 +55,7 @@ export default function PoliciesPage() {
             <h3>How we use it</h3>
             <ul className="policy-list">
               <li>To reply to you, arrange sessions and send intake forms, confirmations and invoices.</li>
-              <li>To provide therapy, assessments and training, and to keep the records good practice requires.</li>
+              <li>To provide therapy, assessments and wellbeing programmes, and to keep the records good practice requires.</li>
               <li>We never sell your information, and we don't use it for marketing unless you have said yes.</li>
             </ul>
 
