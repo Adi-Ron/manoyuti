@@ -13,7 +13,7 @@
   font-size: 1rem;
   line-height: 1.65;
 }
-.home-care .wrap { max-width: 1240px; width: 100%; }
+.home-care .wrap { max-width: 1240px; width: 100%; margin-inline: auto; padding-inline: clamp(20px, 4vw, 40px); }
 .home-care h1, .home-care h2, .home-care h3 { color: var(--care-ink); font-family: 'Newsreader', Georgia, serif; font-weight: 400; letter-spacing: -.025em; text-wrap: pretty; }
 .home-care h2 { font-size: clamp(2rem, 3.3vw, 3rem); line-height: 1.13; }
 .home-care p { color: var(--care-muted); }
