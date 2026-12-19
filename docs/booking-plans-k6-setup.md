@@ -1,6 +1,6 @@
 # Activate care-plan requests
 
-The website can be deployed before the database update. Single-session requests and the K6 check-in work independently. Until setup is complete, clients can explore care-plan quotes, but cannot submit a bundle request.
+The website can be deployed before the database update. Single-session requests and the K6 check-in work independently. Until setup is complete, clients can explore care-plan quotes, but can request a bundle by email. Online bundle submission activates after the migration.
 
 ## Adi: one SQL file
 1. Open the **Manoyuti** Supabase project (`bxuukcutxqhqmgpbsgwu`), then **SQL Editor → New query**.
@@ -25,6 +25,6 @@ Selected plans appear in admin/assigned-psychologist booking details and on the 
 ## Private K6 check-in
 `/wellbeing-check/` offers the six core questions and optional K6+ context. Only the core six contribute to the 0–24 score. Missing answers never become zero. Results are screening information, not diagnoses; no plan is recommended from a score.
 
-No database migration or secret is needed for the check-in. Answers/results stay in component memory, are cleared on page exit/restore/reload, and are never attached to a booking, sent by email, placed in URLs, logged or stored in browser storage. A visitor can explicitly download a text summary to their own device, review answers or clear everything.
+No database migration or secret is needed for the check-in. Answers/results stay in component memory, are cleared on page exit/restore/reload, and are never attached to a booking, sent by email, placed in URLs, logged or stored in browser storage. A visitor can explicitly download a formatted PDF to their own device, review answers or clear everything.
 
 Attribution and scoring sources: https://rckessler.scholars.harvard.edu/k10-and-k6-scales and https://www.hcp.med.harvard.edu/ncs/ftpdir/k6/Scoring_FAQs_K6_K10.pdf.

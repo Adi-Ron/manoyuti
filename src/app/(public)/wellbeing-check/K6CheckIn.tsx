@@ -24,6 +24,7 @@ export function K6CheckIn() {
   );
   const [impact, setImpact] = useState(EMPTY_IMPACT);
   const [error, setError] = useState("");
+  const [downloadStatus, setDownloadStatus] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const erase = () => {
@@ -83,6 +84,7 @@ export function K6CheckIn() {
       return;
     }
     setError("");
+    setDownloadStatus("");
     setPhase("result");
   }
   function clear() {
@@ -93,53 +95,36 @@ export function K6CheckIn() {
     setError("");
     setPhase("intro");
   }
-  function download() {
-    if (!result) return;
-    const report = [
-      "Manoyuti · Private K6 wellbeing check-in",
-      new Date().toLocaleDateString("en-IN"),
-      `Past 30 days · K6 score: ${result.score} / 24`,
-      result.explanation,
-      "This screening result is not a diagnosis or a crisis assessment. A score cannot rule out a mental health condition.",
-      "",
-      "Your six responses:",
-      ...K6_QUESTIONS.map(
-        (question, i) =>
-          `${question} ${K6_RESPONSES.find((response) => response.value === answers[i])?.label}`,
-      ),
-      ...(hasImpact
-        ? [
-            "",
-            "Optional context (not scored):",
-            `Compared with usual: ${impact.change || "Not answered"}`,
-            ...(!allNone
-              ? [
-                  `Unable to carry out normal activities (days): ${impact.unable || "Not answered"}`,
-                  `Other days with half or less usual activity: ${impact.reduced || "Not answered"}`,
-                  `Health professional visits: ${impact.visits || "Not answered"}`,
-                  `Physical health as main cause: ${impact.physical || "Not answered"}`,
-                ]
-              : []),
-          ]
-        : []),
-      "",
-      "Kessler et al. (2003), Archives of General Psychiatry, 60(2), 184–189.",
-      "Copyright © Ronald C. Kessler, PhD. All rights reserved.",
-      "https://rckessler.scholars.harvard.edu/k10-and-k6-scales",
-    ].join("\n");
-    const url = URL.createObjectURL(
-      new Blob([report], { type: "text/plain;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "my-k6-check-in.txt";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function download() {
+    if (!result || downloadStatus === "Preparing PDF…") return;
+    setDownloadStatus("Preparing PDF…");
+    try {
+      const { createK6Report } = await import("@/lib/k6-report");
+      const context: [string, string][] = [["Compared with usual", impact.change]];
+      if (!allNone) context.push(
+        ["Days unable to do normal activities", impact.unable],
+        ["Other days with reduced activity", impact.reduced],
+        ["Visits to a health professional", impact.visits],
+        ["Physical health as the main cause", impact.physical],
+      );
+      const bytes = await createK6Report(answers, context.filter(([, value]) => value !== ""), new Date().toLocaleDateString("en-IN", {dateStyle: "long"}));
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {type: "application/pdf"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "my-wellbeing-check-in.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setDownloadStatus("PDF prepared. Check your downloads.");
+    } catch {
+      setDownloadStatus("Your PDF couldn’t be prepared. Please try again.");
+    }
   }
   return (
     <section
-      className={`home-care k6-page${phase !== "intro" ? " k6-started" : ""}`}
-      aria-labelledby="k6-title"
+      className={`home-care k6-page k6-phase-${phase}${phase !== "intro" ? " k6-started" : ""}`}
+      aria-labelledby={phase === "result" ? "k6-result-title" : "k6-title"}
     >
       <div className="wrap k6-layout">
         <header className="k6-introduction">
@@ -430,9 +415,8 @@ export function K6CheckIn() {
               aria-label="Your K6 result"
             >
               <span className="home-care-kicker">Your private check-in</span>
-              <h2 ref={headingRef} tabIndex={-1}>
-                A snapshot of how you’ve felt.
-              </h2>
+              <h1 id="k6-result-title" ref={headingRef} tabIndex={-1}>Your wellbeing result</h1>
+              <div className="k6-overview">
               <div className="k6-score">
                 <span>
                   {result.score}
@@ -441,6 +425,7 @@ export function K6CheckIn() {
                 <p>K6 score · Past 30 days</p>
               </div>
               <p>{result.explanation}</p>
+              </div>
               <div className="k6-result-context">
                 <strong>A starting point for a conversation.</strong>
                 <p>
@@ -456,38 +441,20 @@ export function K6CheckIn() {
                   changed this score.
                 </p>
               )}
-              <div className="k6-actions">
-                <button
-                  type="button"
-                  className="home-care-button"
-                  onClick={download}
-                >
-                  Download my result<span aria-hidden="true">↓</span>
-                </button>
-                <button
-                  type="button"
-                  className="k6-secondary"
-                  onClick={() => {
-                    setIndex(0);
-                    setPhase("questions");
-                  }}
-                >
-                  Review answers
-                </button>
+              <div className="k6-report-tools">
+                <div><strong>Your personal copy</strong><p>Your PDF includes your score and answers. Save it somewhere private.</p></div>
+                <button type="button" className="home-care-button" onClick={download} disabled={downloadStatus === "Preparing PDF…"}>Download PDF <span aria-hidden="true">↓</span></button>
               </div>
-              <div className="k6-result-links">
-                <Link href="/booking/">Explore support at your own pace →</Link>
-                <button type="button" onClick={clear}>
-                  Clear answers & restart
-                </button>
-              </div>
-              <p className="k6-note">
-                A downloaded copy contains personal wellbeing information. Keep
-                it somewhere private.
-              </p>
+              <p role="status" className="k6-download-status">{downloadStatus}</p>
+              <nav className="k6-result-nav" aria-label="After your check-in">
+                <Link href="/booking/">Explore therapy plans →</Link>
+                <button type="button" className="k6-secondary" onClick={() => { setIndex(0); setPhase("questions"); }}>Review answers</button>
+                <button type="button" className="k6-secondary" onClick={clear}>Clear answers &amp; restart</button>
+              </nav>
             </div>
           )}
-          <footer className="k6-source">
+          <details className="k6-source">
+            <summary>About the scale and scoring</summary>
             <p>
               Kessler Psychological Distress Scale (K6). Kessler et al. (2003),{" "}
               <i>Archives of General Psychiatry</i>, 60(2), 184–189. Copyright
@@ -508,7 +475,7 @@ export function K6CheckIn() {
             >
               Scoring guidance
             </a>
-          </footer>
+          </details>
         </div>
       </div>
       <div className="wrap">

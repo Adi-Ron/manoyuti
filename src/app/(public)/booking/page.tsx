@@ -76,7 +76,7 @@ function BookingForm() {
     psychologist_id: "",
     slot: "",
     calendar_consent: false,
-    service: "",
+    service: "individual",
     format: "",
     days: [] as string[],
     times: [] as string[],
@@ -96,7 +96,7 @@ function BookingForm() {
   const [statusUrl, setStatusUrl] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [requestId] = useState(() =>
-    typeof crypto !== "undefined" ? crypto.randomUUID() : "",
+    typeof globalThis.crypto?.randomUUID === "function" ? crypto.randomUUID() : "",
   );
   const confirmationRef = useRef<HTMLDivElement>(null);
   const [minDate, setMinDate] = useState("");
@@ -438,12 +438,13 @@ function BookingForm() {
               ← Therapy
             </Link>
             <h1 id="bk-h" style={{ "--i": 1 }}>
-              Book a session
+              Book a session or plan
             </h1>
             <p className="lead" style={{ "--i": 2 }}>
               Tell us what you'd like and when suits you. We'll reply within 24
               hours to confirm a time and send the intake form.
             </p>
+            <a className="booking-plan-jump" href="#s-plan">Choose a session or bundle ↓</a>
           </div>
           <dl className="facts">
             <div>
@@ -458,25 +459,6 @@ function BookingForm() {
         </div>
       </section>
 
-      <div className="wrap">
-        <aside className="booking-k6-invitation">
-          <div>
-            <h2>Would a little check-in help?</h2>
-            <p>
-              Six optional questions about how you’ve felt. Your answers stay
-              private and won’t be attached to your booking.
-            </p>
-          </div>
-          <Link
-            href="/wellbeing-check/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Take a K6 check-in ↗
-            <small>Opens in a new tab · About 2 minutes</small>
-          </Link>
-        </aside>
-      </div>
       <section className="sec tight" aria-label="Booking request">
         <div className="wrap book-grid">
           <form
@@ -485,6 +467,25 @@ function BookingForm() {
             noValidate
             aria-busy={submitting}
           >
+            <CarePlanSelector
+              service={formData.service}
+              value={effectivePlan}
+              onChange={setPlanSelection}
+              available={plansAvailable}
+              checking={checkingPlans}
+            >
+              <label className="plan-service">
+                <span>Type of support</span>
+                <select name="service" value={formData.service} onChange={handleChange}>
+                  {SERVICES.map((service) => (
+                    <option key={service.value} value={service.value}>
+                      {service.name} · {service.fee}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </CarePlanSelector>
+            {(!carePlan || plansAvailable) && (<>
             <PsychologistSelector
               value={formData.psychologist_id}
               onChange={(value) =>
@@ -495,43 +496,6 @@ function BookingForm() {
                 }))
               }
               onNameChange={setPsychologistName}
-            />
-            <fieldset className="step" id="s-service">
-              <legend>
-                <h2>What would you like?</h2>
-              </legend>
-              <div className="choices">
-                {SERVICES.map((s) => (
-                  <label key={s.value} className="choice">
-                    <input
-                      type="radio"
-                      name="service"
-                      value={s.value}
-                      data-name={s.name}
-                      data-len={s.len}
-                      data-fee={s.fee}
-                      required
-                      checked={formData.service === s.value}
-                      onChange={handleChange}
-                    />
-                    <b>{s.name}</b>
-                    <span>
-                      {s.len} · {s.fee}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p className="err" id="e-service" hidden={!errors.service}>
-                Choose a service, or "I'm not sure yet".
-              </p>
-            </fieldset>
-
-            <CarePlanSelector
-              service={formData.service}
-              value={effectivePlan}
-              onChange={setPlanSelection}
-              available={plansAvailable}
-              checking={checkingPlans}
             />
             <fieldset className="step" id="s-format">
               <legend>
@@ -787,13 +751,10 @@ function BookingForm() {
               <button
                 className="btn btn-booking-submit"
                 type="submit"
-                disabled={
-                  submitting ||
-                  (!!carePlan && (!plansAvailable || checkingPlans))
-                }
+                disabled={submitting}
               >
                 <span>
-                  {submitting ? "Sending request…" : "Send booking request"}
+                  {submitting ? "Sending request…" : carePlan ? "Request this care plan" : "Send booking request"}
                 </span>
                 <span className="arr" aria-hidden="true">
                   →
@@ -819,6 +780,7 @@ function BookingForm() {
                 </span>
               </div>
             </div>
+            </>)}
           </form>
 
           <aside className="summary" aria-labelledby="sum-h">
@@ -862,6 +824,10 @@ function BookingForm() {
                 </p>
               )}
             </div>
+            <aside className="booking-check-link">
+              <Link href="/wellbeing-check/" target="_blank" rel="noopener noreferrer">Take a private wellbeing check-in ↗</Link>
+              <small>Optional · 2 minutes · Opens in a new tab</small>
+            </aside>
             <div className="sum-box">
               <h3>What happens next</h3>
               <ul className="ticks">

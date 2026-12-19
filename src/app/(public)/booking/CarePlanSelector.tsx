@@ -14,7 +14,9 @@ export function CarePlanSelector({
   onChange,
   available,
   checking,
+  children,
 }: {
+  children: React.ReactNode;
   service: string;
   value: PlanSelection;
   onChange: (value: PlanSelection) => void;
@@ -26,12 +28,12 @@ export function CarePlanSelector({
   return (
     <fieldset className="step plan-step" id="s-plan">
       <legend>
-        <h2>Find your pace.</h2>
+        <h2>Choose your session or bundle</h2>
       </legend>
-      <p className="plan-intro">
-        Start with one session, or explore a little continuity. Your therapist
-        will help you agree on a plan that fits.
-      </p>
+      {children}
+      {!checking && !available && eligible && (
+        <p className="plan-setup-note">You can request bundles by email while online bundle booking is being set up. Select a plan to see its price and email the practice.</p>
+      )}
       {!eligible ? (
         <p className="plan-unavailable">
           {service
@@ -51,7 +53,7 @@ export function CarePlanSelector({
               onChange={() => onChange({ code: "single" })}
             />
             <span>
-              <strong>One session to begin</strong>
+              <strong>Single session</strong>
               <small>Take the first step, then decide together.</small>
             </span>
             <span className="plan-radio-mark" aria-hidden="true" />
@@ -95,7 +97,7 @@ export function CarePlanSelector({
               }
             />
             <span>
-              <strong>Make it your own</strong>
+              <strong>Custom bundle</strong>
               <small>Choose your duration and sessions per month.</small>
             </span>
             <span aria-hidden="true">
@@ -158,11 +160,10 @@ export function CarePlanSelector({
             is taken here. The date you choose is for your first session; the
             rest of your schedule is agreed together.
           </p>
-          {!checking && !available && (
-            <p className="plan-setup-note" role="status">
-              Care plans are being prepared. You can explore the quotes now or
-              request a single session.
-            </p>
+          {!checking && !available && quote && (
+            <a className="plan-email" href={`mailto:ishatiwari1706@gmail.com?subject=${encodeURIComponent("Care plan enquiry")}&body=${encodeURIComponent(`Hello Manoyuti, I would like to discuss the ${service} care plan for ${quote.sessions} sessions over ${quote.months} month(s), quoted at ${money(quote.total)}. Please let me know the next steps.`)}`}>
+              Request this bundle by email ↗
+            </a>
           )}
         </>
       )}
