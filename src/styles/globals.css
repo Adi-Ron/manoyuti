@@ -3243,31 +3243,35 @@
 }
 
 .hero .acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 23rem);
+  gap: 10px;
   margin: 22px 0 24px;
 }
 
-.hero .free-check-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .65rem;
-  min-height: 46px;
-  padding: .75rem 1.1rem;
-  border: 1px solid #809075;
-  border-radius: 8px;
-  background: #e7eddf;
-  color: #31452e;
+.hero .acts .btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: .9rem;
   font-weight: 600;
   text-align: center;
+  background: #435746;
+  border-color: #435746;
+  color: #fffdf7;
 }
-.hero .free-check-link:hover { background: #dce6d3; }
-.hero .free-check-link:focus-visible { outline: 2px solid #405e71; outline-offset: 3px; }
-@media (max-width: 540px) {
-  .hero .acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .hero .acts > a { justify-content: center; }
+.hero .acts .btn:hover { background: #354639; }
+.hero .acts .free-check-link {
+  background: #f7f5ed;
+  border-color: #879381;
+  color: #394e3e;
+}
+.hero .acts .free-check-link:hover { background: #e4eadf; }
+.hero .acts .btn:focus-visible { outline: 2px solid #405e71; outline-offset: 3px; }
+@media (max-width: 420px) {
+  .hero .acts { grid-template-columns: 1fr; gap: 8px; }
 }
 
 .hero .trust {

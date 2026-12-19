@@ -55,7 +55,7 @@ export function Hero({ settings }: { settings: SiteSettings }) {
             </p>
             <div className="acts" style={{ '--i': 3 }}>
               <Link className="btn" href="/booking/">Book a session <span className="arr" aria-hidden="true">→</span></Link>
-              <Link className="free-check-link" href="/wellbeing-check/">Take the free wellbeing test <span aria-hidden="true">→</span></Link>
+              <Link className="btn free-check-link" href="/wellbeing-check/">Free wellbeing test <span className="arr" aria-hidden="true">→</span></Link>
             </div>
             <p className="trust" style={{ '--i': 4 }}>
               {TRUST_ITEMS.map((item, i) => (
