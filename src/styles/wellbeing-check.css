@@ -201,14 +201,44 @@
   text-underline-offset: 4px;
   cursor: pointer;
 }
-.k6-source {
-  margin-top: 32px;
-  padding-top: 20px;
+.k6-page details.k6-source {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
   border-top: 1px solid #dcd4ca;
-  font-size: 0.7rem;
+  border-radius: 0;
+  background: transparent;
+  font-size: .82rem;
   color: #686159;
   line-height: 1.65;
 }
+.k6-page .k6-source > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 46px;
+  padding: 8px 4px;
+  cursor: pointer;
+  list-style: none;
+  color: #455441;
+  font: inherit;
+  font-weight: 500;
+}
+.k6-source > summary::-webkit-details-marker { display: none; }
+.k6-source > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.k6-source[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.k6-source > summary:focus-visible { outline: 2px solid #4d6877; outline-offset: 2px; }
+.k6-page .k6-source[open] > .k6-source-body { margin: 0; padding: 0 4px 8px; }
 .k6-source p {
   margin-bottom: 10px;
 }
@@ -409,8 +439,6 @@
 .k6-download-status:empty { margin: 0; }
 .k6-result-nav { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; margin-top: 12px; }
 .k6-result-nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: .9rem; color: #40543a; }
-.k6-source summary { cursor: pointer; font-size: .83rem; padding: 8px 0; }
-.k6-phase-result .k6-source { margin-top: 12px; padding-top: 6px; }
 @media (max-width: 620px) {
   .k6-overview { grid-template-columns: 1fr; gap: 12px; padding: 18px; }
   .k6-report-tools { flex-direction: column; align-items: stretch; padding: 16px; }

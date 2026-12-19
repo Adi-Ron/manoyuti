@@ -454,27 +454,29 @@ export function K6CheckIn() {
             </div>
           )}
           <details className="k6-source">
-            <summary>About the scale and scoring</summary>
-            <p>
-              Kessler Psychological Distress Scale (K6). Kessler et al. (2003),{" "}
-              <i>Archives of General Psychiatry</i>, 60(2), 184–189. Copyright
-              © Ronald C. Kessler, PhD. All rights reserved.
-            </p>
-            <a
-              href="https://rckessler.scholars.harvard.edu/k10-and-k6-scales"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              About the scale
-            </a>
-            <span aria-hidden="true"> · </span>
-            <a
-              href="https://www.hcp.med.harvard.edu/ncs/ftpdir/k6/Scoring_FAQs_K6_K10.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Scoring guidance
-            </a>
+            <summary>About this check-in</summary>
+            <div className="k6-source-body">
+              <p>
+                Kessler Psychological Distress Scale (K6). Kessler et al. (2003),{" "}
+                <i>Archives of General Psychiatry</i>, 60(2), 184–189. Copyright
+                © Ronald C. Kessler, PhD. All rights reserved.
+              </p>
+              <a
+                href="https://rckessler.scholars.harvard.edu/k10-and-k6-scales"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                About the scale
+              </a>
+              <span aria-hidden="true"> · </span>
+              <a
+                href="https://www.hcp.med.harvard.edu/ncs/ftpdir/k6/Scoring_FAQs_K6_K10.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Scoring guidance
+              </a>
+            </div>
           </details>
         </div>
       </div>
