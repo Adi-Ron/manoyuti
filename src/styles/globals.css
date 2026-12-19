@@ -3249,6 +3249,27 @@
   margin: 22px 0 24px;
 }
 
+.hero .free-check-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 46px;
+  padding: .75rem 1.1rem;
+  border: 1px solid #809075;
+  border-radius: 8px;
+  background: #e7eddf;
+  color: #31452e;
+  font-weight: 600;
+  text-align: center;
+}
+.hero .free-check-link:hover { background: #dce6d3; }
+.hero .free-check-link:focus-visible { outline: 2px solid #405e71; outline-offset: 3px; }
+@media (max-width: 540px) {
+  .hero .acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .hero .acts > a { justify-content: center; }
+}
+
 .hero .trust {
   display: flex;
   flex-wrap: wrap;
