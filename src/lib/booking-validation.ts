@@ -1,3 +1,4 @@
+import { quoteCarePlan, CarePlanError } from "./care-plans";
 const SERVICES = ["individual", "couples", "assessment", "fertility", "unsure"];
 const FORMATS = ["Online (video)", "In person, Bengaluru"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -129,6 +130,14 @@ export function validateBooking(
       throw new BookingValidationError("Please choose today or a future date.");
     }
   }
+  let care_plan;
+  try {
+    care_plan = quoteCarePlan(service_type, body.care_plan);
+  } catch (error) {
+    if (error instanceof CarePlanError)
+      throw new BookingValidationError(error.message);
+    throw error;
+  }
   return {
     service_type,
     format,
@@ -141,6 +150,7 @@ export function validateBooking(
     earliest_date,
     is_returning: body.is_returning ?? false,
     consent: true,
+    ...(care_plan ? { care_plan } : {}),
     ...(psychologist_id ? { psychologist_id } : {}),
     slot: slot ? new Date(slot).toISOString() : null,
     calendar_consent: body.calendar_consent === true,

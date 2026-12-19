@@ -50,6 +50,19 @@ export default async function AdminBookingsPage() {
             .eq("psychologist_id", staff.user.id),
     ]);
     failed = !!bookings.error;
+    let planQuery = db
+      .from("booking_requests")
+      .select("id,care_plan")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (staff.role === "psychologist")
+      planQuery = planQuery.eq("psychologist_id", staff.user.id);
+    const { data: planRows, error: planError } = await planQuery;
+    if (planError && !["42703", "PGRST204"].includes(planError.code))
+      failed = true;
+    const plans = new Map(
+      (planRows || []).map((row) => [row.id, row.care_plan]),
+    );
     const names = new Map(
       (people.data ?? []).map((person) => [person.id, person.full_name]),
     );
@@ -58,6 +71,7 @@ export default async function AdminBookingsPage() {
     );
     rows = (bookings.data ?? []).map((row) => ({
       ...row,
+      care_plan: plans.get(row.id) ?? null,
       psychologist_name: row.psychologist_id
         ? names.get(row.psychologist_id) || "Assigned psychologist"
         : "Practice team",

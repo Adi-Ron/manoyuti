@@ -3,8 +3,10 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClinicalNotes } from "./ClinicalNotes";
+import { money, planLabel, type CarePlan } from "@/lib/care-plans";
 
 export interface BookingRow {
+  care_plan?: CarePlan | null;
   google_connected?: boolean;
   psychologist_id?: string | null;
   psychologist_name?: string;
@@ -260,6 +262,20 @@ function BookingCard({
             <dt>Format</dt>
             <dd>{row.format}</dd>
           </div>
+          {row.care_plan && (
+            <div>
+              <dt>Requested care plan</dt>
+              <dd>
+                {planLabel(row.care_plan)}
+                <small>
+                  {row.care_plan.sessions_per_month} sessions/month ·{" "}
+                  {money(row.care_plan.total)} provisional total ·{" "}
+                  {money(row.care_plan.unit_price)} per session. Confirm the
+                  plan with the client; this appointment is the first session.
+                </small>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Preferred availability</dt>
             <dd>

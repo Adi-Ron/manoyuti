@@ -6,6 +6,7 @@ import { verifiedClientBooking } from "@/lib/client-access";
 import { auditAccess } from "@/lib/privacy-audit";
 import { ClientAccessForm } from "./ClientAccessForm";
 import { ClientActions } from "./ClientActions";
+import { money, planLabel, type CarePlan } from "@/lib/care-plans";
 import "@/styles/booking-status.css";
 import "@/styles/confidential-scheduling.css";
 
@@ -63,6 +64,7 @@ export default async function BookingStatusPage({
     );
 
   let booking: {
+    care_plan?: CarePlan | null;
     name: string;
     service_type: string;
     format: string;
@@ -88,6 +90,16 @@ export default async function BookingStatusPage({
       .maybeSingle();
     if (error) throw error;
     booking = data;
+    if (booking) {
+      const { data: planRow, error: planError } = await db
+        .from("booking_requests")
+        .select("care_plan")
+        .eq("id", params.id)
+        .maybeSingle();
+      if (planError && !["42703", "PGRST204"].includes(planError.code))
+        throw planError;
+      booking.care_plan = planRow?.care_plan ?? null;
+    }
   } catch {
     notFound();
   }
@@ -141,6 +153,19 @@ export default async function BookingStatusPage({
         </p>
 
         <dl className="booking-status-details">
+          {booking.care_plan && (
+            <div>
+              <dt>Requested care plan</dt>
+              <dd>
+                {planLabel(booking.care_plan)}
+                <span>
+                  {money(booking.care_plan.total)} provisional total ·{" "}
+                  {money(booking.care_plan.unit_price)} per session. Your
+                  therapist confirms the plan and remaining schedule.
+                </span>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Support</dt>
             <dd>{SERVICES[booking.service_type] || booking.service_type}</dd>

@@ -10,6 +10,7 @@ const EXPLORE = [
 
 const PRACTICE = [
   { href: '/booking/', label: 'Book a session' },
+  { href: '/wellbeing-check/', label: 'Wellbeing check-in' },
   { href: '/about/', label: 'About us' },
   { href: '/careers/', label: 'Careers' },
   { href: '/contact/', label: 'Contact' },

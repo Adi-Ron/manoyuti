@@ -7,9 +7,18 @@ import { useToast } from "@/components/ui/Toast";
 import { WhenSelector } from "./WhenSelector";
 import { PsychologistSelector } from "./PsychologistSelector";
 import { SlotPicker } from "./SlotPicker";
+import { CarePlanSelector } from "./CarePlanSelector";
+import {
+  money,
+  planLabel,
+  quoteCarePlan,
+  supportsCarePlan,
+  type PlanSelection,
+} from "@/lib/care-plans";
 import "@/styles/booking-receipt.css";
 import "@/styles/booking-calendar.css";
 import "@/styles/confidential-scheduling.css";
+import "@/styles/booking-plans.css";
 
 const SERVICES = [
   {
@@ -91,6 +100,33 @@ function BookingForm() {
   );
   const confirmationRef = useRef<HTMLDivElement>(null);
   const [minDate, setMinDate] = useState("");
+  const [planSelection, setPlanSelection] = useState<PlanSelection>({
+    code: "single",
+  });
+  const [plansAvailable, setPlansAvailable] = useState(false);
+  const [checkingPlans, setCheckingPlans] = useState(true);
+  const effectivePlan = supportsCarePlan(formData.service)
+    ? planSelection
+    : { code: "single" as const };
+  const carePlan = quoteCarePlan(formData.service, effectivePlan);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/booking/options", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!controller.signal.aborted)
+          setPlansAvailable(result?.care_plans_available === true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setCheckingPlans(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const service = searchParams.get("service")?.replace(/[^a-z]/g, "");
@@ -123,6 +159,8 @@ function BookingForm() {
     >,
   ) => {
     const { name, value, type } = e.target;
+    if (name === "service" && !supportsCarePlan(value))
+      setPlanSelection({ code: "single" });
     if (type === "checkbox") {
       const checked = (e.target as HTMLInputElement).checked;
       if (name === "consent") {
@@ -155,7 +193,7 @@ function BookingForm() {
   const summary = {
     service: svc?.name ?? "Not chosen yet",
     len: svc ? plain(svc.len) : "—",
-    fee: svc ? plain(svc.fee) : "—",
+    fee: carePlan ? money(carePlan.total) : svc ? plain(svc.fee) : "—",
     format: formData.format || "—",
     when: formData.slot
       ? new Intl.DateTimeFormat("en-IN", {
@@ -169,6 +207,7 @@ function BookingForm() {
   const validate = () => {
     const newErrors: Record<string, boolean> = {
       service: !formData.service,
+      plan: !!carePlan && (!plansAvailable || checkingPlans),
       format: !formData.format,
       when: !formData.slot && (!formData.days.length || !formData.times.length),
       name: !formData.name.trim(),
@@ -216,6 +255,7 @@ function BookingForm() {
           is_returning: formData.first === "I'm a returning client",
           note: formData.note || null,
           consent: formData.consent,
+          ...(carePlan ? { care_plan: effectivePlan } : {}),
         }),
       });
       const result = await res.json();
@@ -303,6 +343,18 @@ function BookingForm() {
                 <dt>How we’ll meet</dt>
                 <dd>{summary.format}</dd>
               </div>
+              {carePlan && (
+                <div>
+                  <dt>Care plan</dt>
+                  <dd>
+                    {planLabel(carePlan)}
+                    <span>
+                      {money(carePlan.total)} provisional total · therapist
+                      confirmation required
+                    </span>
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>
                   {formData.slot ? "Requested time" : "Preferred days & times"}
@@ -406,6 +458,25 @@ function BookingForm() {
         </div>
       </section>
 
+      <div className="wrap">
+        <aside className="booking-k6-invitation">
+          <div>
+            <h2>Would a little check-in help?</h2>
+            <p>
+              Six optional questions about how you’ve felt. Your answers stay
+              private and won’t be attached to your booking.
+            </p>
+          </div>
+          <Link
+            href="/wellbeing-check/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Take a K6 check-in ↗
+            <small>Opens in a new tab · About 2 minutes</small>
+          </Link>
+        </aside>
+      </div>
       <section className="sec tight" aria-label="Booking request">
         <div className="wrap book-grid">
           <form
@@ -455,6 +526,13 @@ function BookingForm() {
               </p>
             </fieldset>
 
+            <CarePlanSelector
+              service={formData.service}
+              value={effectivePlan}
+              onChange={setPlanSelection}
+              available={plansAvailable}
+              checking={checkingPlans}
+            />
             <fieldset className="step" id="s-format">
               <legend>
                 <h2>How would you like to meet?</h2>
@@ -492,7 +570,11 @@ function BookingForm() {
             {formData.psychologist_id && formData.service && (
               <fieldset className="step">
                 <legend>
-                  <h2>Choose an available time</h2>
+                  <h2>
+                    {carePlan
+                      ? "Choose your first session"
+                      : "Choose an available time"}
+                  </h2>
                 </legend>
                 <SlotPicker
                   psychologistId={formData.psychologist_id}
@@ -705,7 +787,10 @@ function BookingForm() {
               <button
                 className="btn btn-booking-submit"
                 type="submit"
-                disabled={submitting}
+                disabled={
+                  submitting ||
+                  (!!carePlan && (!plansAvailable || checkingPlans))
+                }
               >
                 <span>
                   {submitting ? "Sending request…" : "Send booking request"}
@@ -753,7 +838,11 @@ function BookingForm() {
                   <dd>{summary.len}</dd>
                 </div>
                 <div>
-                  <dt>Fee</dt>
+                  <dt>Plan</dt>
+                  <dd>{carePlan ? planLabel(carePlan) : "Single session"}</dd>
+                </div>
+                <div>
+                  <dt>{carePlan ? "Provisional total" : "Fee"}</dt>
                   <dd>{summary.fee}</dd>
                 </div>
                 <div>
@@ -765,6 +854,13 @@ function BookingForm() {
                   <dd>{summary.when}</dd>
                 </div>
               </dl>
+              {carePlan && (
+                <p className="plan-summary-note">
+                  {money(carePlan.unit_price)} per session. Your therapist
+                  confirms the plan, price and remaining schedule. No payment
+                  taken here.
+                </p>
+              )}
             </div>
             <div className="sum-box">
               <h3>What happens next</h3>

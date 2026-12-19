@@ -6,6 +6,7 @@ const Module = require('node:module');
 const ts = require('typescript');
 const filename = path.resolve(__dirname, '../src/lib/booking-validation.ts');
 const compiled = new Module(filename, module);
+compiled.require = name => name === './care-plans' ? require('./helpers/load.cjs')('src/lib/care-plans.ts') : require(name);
 compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
 const { validateBooking, BookingValidationError } = compiled.exports;
 const valid = () => ({ service_type: 'individual', format: 'Online (video)', preferred_days: ['Mon'], preferred_times: ['Morning'], name: ' Test Client ', email: 'TEST@example.com', consent: true });

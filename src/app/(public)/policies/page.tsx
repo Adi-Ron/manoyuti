@@ -43,6 +43,7 @@ export default function PoliciesPage() {
             <h3>How this website handles your information</h3>
             <p>The public website does not use advertising trackers or visitor analytics. Essential authentication cookies are used when administrators sign in to the private workspace. You can control cookies in your browser; blocking authentication cookies may prevent administrator sign-in.</p>
             <p>Booking and contact forms send the details you provide to the practice so we can respond and arrange services. Please avoid including detailed medical histories or sensitive session information in a website enquiry.</p>
+            <p>The optional K6 wellbeing check-in calculates a screening result within the page. Its answers and results are not sent to the practice, stored in an account or browser storage, or attached to a booking. Leaving or reloading clears them. If you choose to download a result, the copy is saved to your own device; keep it private.</p>
             <p>The website loads its fonts from Google Fonts, so your browser connects to Google's servers when a page opens.</p>
 
             <h3>Consent and optional information</h3>

@@ -10,6 +10,7 @@ function load(relative, replacements = {}) {
   mod.paths = module.paths;
   const original = mod.require.bind(mod);
   replacements = {
+    "@/lib/care-plan-setup": { carePlansReady: async () => false },
     "@/lib/privacy-audit": {
       rateLimit: async () => {},
       PrivacyAccessError: class extends Error {},

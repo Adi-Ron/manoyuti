@@ -45,6 +45,7 @@ export interface BlogPost {
 }
 
 export interface BookingRequest {
+  care_plan?: import('./care-plans').PlanSelection;
   service_type: 'individual' | 'couples' | 'fertility' | 'assessment' | 'unsure';
   format: 'Online (video)' | 'In person, Bengaluru';
   preferred_days: string[];

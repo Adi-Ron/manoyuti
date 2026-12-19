@@ -12,6 +12,7 @@ import { availableSlots } from "@/lib/availability";
 import { encryptClientData, PRIVATE_HEADERS } from "@/lib/client-privacy";
 import { rateLimit, PrivacyAccessError } from "@/lib/privacy-audit";
 import { isSameOrigin } from "@/lib/request-origin";
+import { carePlansReady } from "@/lib/care-plan-setup";
 
 export async function POST(request: NextRequest) {
   try {
@@ -92,6 +93,14 @@ export async function POST(request: NextRequest) {
           { headers: PRIVATE_HEADERS },
         );
     }
+    if (booking.care_plan && !(await carePlansReady(supabase)))
+      return NextResponse.json(
+        {
+          error:
+            "Care-plan requests are temporarily unavailable. You can request a single session or contact the practice.",
+        },
+        { status: 503, headers: PRIVATE_HEADERS },
+      );
     const id = randomUUID();
     const { note, slot, ...publicDetails } = booking;
     const stored = {
@@ -119,10 +128,15 @@ export async function POST(request: NextRequest) {
           { error: "That time is no longer available. Choose another time." },
           { status: 409, headers: PRIVATE_HEADERS },
         );
-      const reserved = await supabase.rpc("reserve_available_booking", {
-        p_booking: stored,
-        p_start: slot,
-      });
+      const reserved = await supabase.rpc(
+        booking.care_plan
+          ? "reserve_care_plan_booking"
+          : "reserve_available_booking",
+        {
+          p_booking: stored,
+          p_start: slot,
+        },
+      );
       error = reserved.error;
       if (reserved.data) data = { id: reserved.data };
     } else {

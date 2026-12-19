@@ -11,6 +11,7 @@ function load(relativePath, replacements = {}) {
   compiled.paths = module.paths;
   const originalRequire = compiled.require.bind(compiled);
   replacements = {
+    "@/lib/care-plan-setup": { carePlansReady: async () => false },
     "@/lib/privacy-audit": {
       rateLimit: async () => {},
       PrivacyAccessError: class extends Error {},
