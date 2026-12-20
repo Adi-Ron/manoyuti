@@ -1,5 +1,5 @@
 .k6-page {
-  padding: 130px 0 64px;
+  padding: clamp(22px, 2.5vw, 34px) 0 64px;
   background: #f6f3ed;
 }
 .k6-layout {
@@ -9,7 +9,7 @@
   align-items: start;
 }
 .k6-introduction {
-  padding-top: 12px;
+  padding-top: 0;
 }
 .k6-back {
   display: inline-block;
@@ -26,19 +26,39 @@
   max-width: 38ch;
   font-size: 0.96rem;
 }
-.k6-privacy {
-  display: flex;
-  align-items: start;
-  gap: 14px;
-  margin: 30px 0;
+.k6-fineprint {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 14px;
+  margin: 30px 0 0;
   padding-top: 24px;
   border-top: 1px solid #dcd4ca;
 }
+.k6-privacy {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .k6-privacy > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
   flex-shrink: 0;
   color: #53614b;
-  font-size: 1.6rem;
   line-height: 1;
+}
+.k6-privacy > span svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 .k6-privacy p {
   margin: 0;
@@ -53,6 +73,8 @@
   border-radius: 16px;
 }
 .k6-page .k6-note {
+  grid-column: 2;
+  margin: 0;
   font-size: 0.77rem;
   line-height: 1.7;
   color: #686159;
@@ -361,12 +383,41 @@
   cursor: pointer;
 }
 .k6-urgent {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
   margin: 40px 0 0;
-  padding: 20px 24px;
+  padding: 24px 0 0;
   border-top: 1px solid #d6d1c7;
   font-size: 0.84rem;
 }
+.k6-urgent-icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #8a6a58;
+}
+.k6-urgent-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.k6-urgent strong {
+  grid-column: 2;
+  grid-row: 1;
+  font-family: inherit;
+  font-size: 0.86rem;
+  letter-spacing: 0;
+  color: inherit;
+}
 .k6-urgent p {
+  grid-column: 2;
+  grid-row: 2;
   max-width: 90ch;
   margin: 6px 0 0;
 }
@@ -381,8 +432,8 @@
   .k6-introduction > p {
     max-width: 55ch;
   }
-  .k6-privacy {
-    margin: 20px 0;
+  .k6-fineprint {
+    margin: 20px 0 0;
     padding-top: 18px;
   }
   .k6-back {
@@ -391,7 +442,7 @@
 }
 @media (max-width: 480px) {
   .k6-page {
-    padding-top: 100px;
+    padding-top: 20px;
   }
   .k6-page .wrap {
     padding-inline: 20px;
@@ -413,7 +464,8 @@
     gap: 0;
   }
   .k6-urgent {
-    padding-inline: 0;
+    margin-top: 28px;
+    padding-top: 18px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

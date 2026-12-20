@@ -141,32 +141,34 @@ export function K6CheckIn() {
             A few quiet questions about the past 30 days. No right or wrong
             answers, and no need to have everything figured out.
           </p>
-          <div className="k6-privacy">
-            <span aria-hidden="true">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              >
-                <rect x="4" y="10" width="16" height="11" rx="3" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" />
-              </svg>
-            </span>
-            <p>
-              Your answers stay in this page’s memory. We don’t send them to the
-              practice, save them in your browser, or include them in a booking.
+          <div className="k6-fineprint">
+            <div className="k6-privacy">
+              <span aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                >
+                  <rect x="4" y="10" width="16" height="11" rx="3" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" />
+                </svg>
+              </span>
+              <p>
+                Your answers stay in this page’s memory. We don’t send them to the
+                practice, save them in your browser, or include them in a booking.
+              </p>
+            </div>
+            <p className="k6-note">
+              Optional · Around 2 minutes · For adults
+              <br />
+              The K6 screens for psychological distress. It isn’t a diagnosis or a
+              crisis assessment.
             </p>
           </div>
-          <p className="k6-note">
-            Optional · Around 2 minutes · For adults
-            <br />
-            The K6 screens for psychological distress. It isn’t a diagnosis or a
-            crisis assessment.
-          </p>
         </header>
         <div className="k6-panel">
           {phase === "intro" && (
@@ -482,6 +484,22 @@ export function K6CheckIn() {
       </div>
       <div className="wrap">
         <aside className="k6-urgent">
+          <span className="k6-urgent-icon" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M10.3 3.9 2.4 17.3A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.7L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </svg>
+          </span>
           <strong>Need urgent help?</strong>
           <p>
             Please don’t rely on this check-in for an emergency. If you feel
