@@ -2,10 +2,14 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { SessionAction } from "../SessionAction";
 import { ClinicalNotes } from "./ClinicalNotes";
 import { money, planLabel, type CarePlan } from "@/lib/care-plans";
 
 export interface BookingRow {
+  revision: number;
+  scheduled_end?: string | null;
   care_plan?: CarePlan | null;
   google_connected?: boolean;
   psychologist_id?: string | null;
@@ -52,6 +56,7 @@ const appointmentFormat = new Intl.DateTimeFormat("en-IN", {
 });
 
 export function BookingList({
+  focused,
   rows,
   setupReady,
   mailReady,
@@ -59,6 +64,7 @@ export function BookingList({
   today,
   isPsychologist,
 }: {
+  focused: boolean;
   rows: BookingRow[];
   setupReady: boolean;
   mailReady: boolean;
@@ -66,12 +72,13 @@ export function BookingList({
   today: string;
   isPsychologist: boolean;
 }) {
-  const [filter, setFilter] = useState("pending");
+  const [filter, setFilter] = useState(focused ? "all" : "pending");
   const filtered = rows.filter(
     (row) => filter === "all" || row.status === filter,
   );
   return (
     <>
+      {focused && <Link className="admin-text-link" href="/admin/bookings">← All appointments</Link>}
       <div
         className="booking-tools"
         role="group"
@@ -317,6 +324,7 @@ function BookingCard({
         {confirmed ? (
           <div className="booking-confirmed">
             <strong>Confirmed session</strong>
+            {row.scheduled_end && Date.parse(row.scheduled_end) <= Date.now() && <SessionAction kind="complete" id={row.id} revision={row.revision} />}
             <p>
               {row.scheduled_at
                 ? appointmentFormat.format(new Date(row.scheduled_at))

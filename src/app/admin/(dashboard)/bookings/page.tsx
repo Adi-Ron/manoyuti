@@ -10,7 +10,8 @@ import { ChangeRequests } from "./ChangeRequests";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminBookingsPage() {
+export default async function AdminBookingsPage({ searchParams }: { searchParams: Promise<{ request?: string }> }) {
+  const focusId = (await searchParams).request;
   const staff = await getStaffUser();
   if (!staff) redirect("/admin/login");
   if (!staff.onboardingComplete) redirect("/admin/onboarding");
@@ -23,12 +24,13 @@ export default async function AdminBookingsPage() {
     let query = db
       .from("booking_requests")
       .select(
-        "id,name,email,phone,service_type,format,preferred_days,preferred_times,earliest_date,is_returning,status,created_at,scheduled_at,session_location,psychologist_id,confirmation_sent_at,confirmation_sending_at,request_notified_at",
+        "revision,scheduled_end,id,name,email,phone,service_type,format,preferred_days,preferred_times,earliest_date,is_returning,status,created_at,scheduled_at,session_location,psychologist_id,confirmation_sent_at,confirmation_sending_at,request_notified_at",
       )
       .order("created_at", { ascending: false })
       .limit(200);
     if (staff.role === "psychologist")
       query = query.eq("psychologist_id", staff.user.id);
+    if (focusId && /^[0-9a-f-]{36}$/i.test(focusId)) query = query.eq("id", focusId);
     const [bookings, schema, people, connections] = await Promise.all([
       query,
       db
@@ -57,6 +59,7 @@ export default async function AdminBookingsPage() {
       .limit(200);
     if (staff.role === "psychologist")
       planQuery = planQuery.eq("psychologist_id", staff.user.id);
+    if (focusId && /^[0-9a-f-]{36}$/i.test(focusId)) planQuery = planQuery.eq("id", focusId);
     const { data: planRows, error: planError } = await planQuery;
     if (planError && !["42703", "PGRST204"].includes(planError.code))
       failed = true;
@@ -119,6 +122,8 @@ export default async function AdminBookingsPage() {
         </div>
       ) : (
         <BookingList
+          key={focusId || "all"}
+          focused={Boolean(focusId)}
           rows={rows}
           isPsychologist={staff.role === "psychologist"}
           setupReady={setupReady}

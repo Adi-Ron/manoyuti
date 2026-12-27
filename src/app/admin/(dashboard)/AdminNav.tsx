@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   {
     href: "/admin",
-    label: "Overview",
+    label: "Today",
     icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   },
   {
@@ -60,6 +60,7 @@ export function AdminNav({ isAdmin }: { isAdmin: boolean }) {
         isAdmin
           ? !["/admin/profile", "/admin/availability"].includes(item.href)
           : [
+              "/admin",
               "/admin/bookings",
               "/admin/calendar",
               "/admin/availability",

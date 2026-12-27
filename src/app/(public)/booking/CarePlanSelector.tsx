@@ -28,36 +28,43 @@ export function CarePlanSelector({
   return (
     <fieldset className="step plan-step" id="s-plan">
       <legend>
-        <h2>Choose your session or bundle</h2>
+        <h2>How would you like to book?</h2>
       </legend>
+      <div className="booking-modes" role="group" aria-label="Booking type">
+        <button
+          type="button"
+          aria-pressed={value.code === "single"}
+          onClick={() => onChange({ code: "single" })}
+        >
+          <strong>One session</strong>
+          <small>Book one appointment</small>
+        </button>
+        <button
+          type="button"
+          aria-pressed={value.code !== "single"}
+          disabled={!eligible}
+          onClick={() => {
+            if (value.code === "single") onChange({ code: "month" });
+          }}
+        >
+          <strong>A care plan</strong>
+          <small>1, 3, 6 months or custom</small>
+        </button>
+      </div>
       {children}
-      {!checking && !available && eligible && (
-        <p className="plan-setup-note">You can request bundles by email while online bundle booking is being set up. Select a plan to see its price and email the practice.</p>
-      )}
-      {!eligible ? (
+      {!eligible && (
         <p className="plan-unavailable">
-          {service
-            ? "This service starts with a single session. We can discuss ongoing support together."
-            : "Choose your service above to explore care plans."}
+          This service starts with a single session.
         </p>
-      ) : (
+      )}
+      {eligible && value.code !== "single" && (
         <>
-          <label
-            className={`plan-single ${value.code === "single" ? "is-selected" : ""}`}
-          >
-            <input
-              type="radio"
-              name="care-plan"
-              value="single"
-              checked={value.code === "single"}
-              onChange={() => onChange({ code: "single" })}
-            />
-            <span>
-              <strong>Single session</strong>
-              <small>Take the first step, then decide together.</small>
-            </span>
-            <span className="plan-radio-mark" aria-hidden="true" />
-          </label>
+          {!checking && !available && (
+            <p className="plan-setup-note">
+              Online bundle requests are currently unavailable. Choose a plan
+              below to request it by email.
+            </p>
+          )}
           <div className="plan-cards">
             {PLAN_OPTIONS.map((option) => {
               const plan = quoteCarePlan(service, { code: option.code })!;
@@ -161,7 +168,10 @@ export function CarePlanSelector({
             rest of your schedule is agreed together.
           </p>
           {!checking && !available && quote && (
-            <a className="plan-email" href={`mailto:ishatiwari1706@gmail.com?subject=${encodeURIComponent("Care plan enquiry")}&body=${encodeURIComponent(`Hello Manoyuti, I would like to discuss the ${service} care plan for ${quote.sessions} sessions over ${quote.months} month(s), quoted at ${money(quote.total)}. Please let me know the next steps.`)}`}>
+            <a
+              className="plan-email"
+              href={`mailto:ishatiwari1706@gmail.com?subject=${encodeURIComponent("Care plan enquiry")}&body=${encodeURIComponent(`Hello Manoyuti, I would like to discuss the ${service} care plan for ${quote.sessions} sessions over ${quote.months} month(s), quoted at ${money(quote.total)}. Please let me know the next steps.`)}`}
+            >
               Request this bundle by email ↗
             </a>
           )}

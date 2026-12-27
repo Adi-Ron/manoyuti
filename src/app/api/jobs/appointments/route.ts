@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { processAppointmentJobs } from "@/lib/appointment-jobs";
+import { processWaitlistOffer } from "@/lib/waitlist";
 import { PRIVATE_HEADERS } from "@/lib/client-privacy";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,8 +22,15 @@ export async function POST(request: NextRequest) {
       { status: 401, headers: PRIVATE_HEADERS },
     );
   try {
+    const db = createServiceClient();
+    const [jobs, waitlist] = await Promise.allSettled([
+      processAppointmentJobs(db),
+      processWaitlistOffer(db),
+    ]);
+    if (jobs.status === "rejected" || waitlist.status === "rejected")
+      throw new Error("Delivery needs review.");
     return NextResponse.json(
-      await processAppointmentJobs(createServiceClient()),
+      { ...jobs.value, waitlist: waitlist.value },
       { headers: PRIVATE_HEADERS },
     );
   } catch {

@@ -6,6 +6,8 @@ import { verifiedClientBooking } from "@/lib/client-access";
 import { auditAccess } from "@/lib/privacy-audit";
 import { ClientAccessForm } from "./ClientAccessForm";
 import { ClientActions } from "./ClientActions";
+import { WaitlistPanel } from "./WaitlistPanel";
+import { bookingProgress, type PlanProgress } from "@/lib/booking-progress";
 import { money, planLabel, type CarePlan } from "@/lib/care-plans";
 import "@/styles/booking-status.css";
 import "@/styles/confidential-scheduling.css";
@@ -77,6 +79,7 @@ export default async function BookingStatusPage({
     preferred_times: string[] | null;
     earliest_date: string | null;
   } | null = null;
+  let progress: PlanProgress | null = null;
 
   try {
     const db = createServiceClient();
@@ -99,6 +102,8 @@ export default async function BookingStatusPage({
       if (planError && !["42703", "PGRST204"].includes(planError.code))
         throw planError;
       booking.care_plan = planRow?.care_plan ?? null;
+      progress = await bookingProgress(db, params.id);
+      if (progress) booking.care_plan = progress.plan;
     }
   } catch {
     notFound();
@@ -107,6 +112,7 @@ export default async function BookingStatusPage({
 
   const confirmed = booking.status === "confirmed";
   const cancelled = booking.status === "cancelled";
+  const completed = booking.status === "completed";
   const online = booking.format === "Online (video)";
   const meetLink =
     online &&
@@ -120,12 +126,12 @@ export default async function BookingStatusPage({
   ]
     .filter(Boolean)
     .join(" · ");
-  const heading = cancelled
+  const heading = completed ? "Your session is complete." : cancelled
     ? "This session was cancelled."
     : confirmed
       ? "Your session is confirmed."
       : "Your request is with us.";
-  const intro = cancelled
+  const intro = completed ? "You can request another appointment whenever you feel ready." : cancelled
     ? "If you did not expect this, please contact us and we will help you find another time."
     : confirmed
       ? `Everything you need for your session is below.${booking.confirmation_sent_at ? " We have also sent these details to your email." : " Your therapist will contact you with any additional information."}`
@@ -138,10 +144,10 @@ export default async function BookingStatusPage({
     >
       <div className="booking-status-card">
         <p
-          className={`booking-status-badge ${cancelled ? "cancelled" : confirmed ? "confirmed" : "pending"}`}
+          className={`booking-status-badge ${cancelled ? "cancelled" : confirmed || completed ? "confirmed" : "pending"}`}
         >
           <span aria-hidden="true" />
-          {cancelled
+          {completed ? "Completed" : cancelled
             ? "Cancelled"
             : confirmed
               ? "Confirmed"
@@ -174,7 +180,7 @@ export default async function BookingStatusPage({
             <dt>How we’ll meet</dt>
             <dd>{booking.format}</dd>
           </div>
-          {confirmed && booking.scheduled_at ? (
+          {(confirmed || completed) && booking.scheduled_at ? (
             <div>
               <dt>Date &amp; time</dt>
               <dd>
@@ -228,7 +234,7 @@ export default async function BookingStatusPage({
           </div>
         )}
 
-        {!confirmed && !cancelled && (
+        {booking.status === "pending" && (
           <p className="booking-status-note">
             This page updates automatically once your therapist confirms the
             time. Bookmark it to check back, or reply to our email if anything
@@ -236,6 +242,30 @@ export default async function BookingStatusPage({
           </p>
         )}
 
+        {progress && <section className="bundle-progress" aria-labelledby="bundle-progress-title">
+          <h2 id="bundle-progress-title">Your care plan</h2>
+          <p>{planLabel(progress.plan)}</p>
+          <progress aria-label="Sessions completed" max={progress.plan.sessions} value={progress.completed} />
+          <dl className="bundle-counts">
+            <div><dt>Completed</dt><dd>{progress.completed}</dd></div>
+            <div><dt>Scheduled</dt><dd>{progress.scheduled}</dd></div>
+            {progress.pending > 0 && <div><dt>Awaiting confirmation</dt><dd>{progress.pending}</dd></div>}
+            <div><dt>Left to book</dt><dd>{progress.remaining}</dd></div>
+          </dl>
+          {progress.next_at && <p>Next confirmed session · {appointmentFormat.format(new Date(progress.next_at))} IST</p>}
+          {progress.visits.length > 0 && <details className="bundle-visits">
+            <summary>Appointments in this plan</summary>
+            <ul>{progress.visits.map(visit => <li key={visit.id}>
+              <span>{visit.at ? appointmentFormat.format(new Date(visit.at)) + " IST" : "Time to be agreed"}</span>
+              <span>{visit.status === "completed" ? "Completed" : visit.status === "confirmed" ? "Confirmed" : "Requested"}</span>
+            </li>)}</ul>
+          </details>}
+          {progress.active && progress.remaining > 0 && <Link className="booking-status-join"
+            href={`/booking/?repeat=${params.id}&bundle=1`}>Book my next plan session →</Link>}
+          {!progress.active && !cancelled && <p>Further sessions open for booking when your first appointment is confirmed.</p>}
+        </section>}
+        {confirmed && booking.psychologist_id && booking.scheduled_at && Date.parse(booking.scheduled_at) > Date.now()
+          && <WaitlistPanel id={params.id} />}
         <ClientActions
           id={params.id}
           psychologistId={booking.psychologist_id}
@@ -243,8 +273,8 @@ export default async function BookingStatusPage({
           status={booking.status}
         />
         <footer className="booking-status-footer">
-          <Link className="clean-btn-primary" href="/therapy/#journey-h">
-            What to expect from therapy <span aria-hidden="true">→</span>
+          <Link className={progress ? "booking-status-contact" : "clean-btn-primary"} href={`/booking/?repeat=${params.id}`}>
+            {booking.care_plan ? "Book a separate session" : "Book again"} <span aria-hidden="true">→</span>
           </Link>
           <Link className="booking-status-contact" href="/contact/">
             Have a question? Contact us

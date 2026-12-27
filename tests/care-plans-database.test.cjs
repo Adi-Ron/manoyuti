@@ -47,5 +47,60 @@ test('care-plan SQL preserves old bookings, validates prices, retains slot exclu
       await assert.rejects(pg.query('select reserve_care_plan_booking($1,$2)',[JSON.stringify(body),start.toISOString()]));
       await pg.exec('reset role');
     }
+    // A retry belongs to the assigned clinician and only the current appointment revision.
+    const retrySql = fs.readFileSync(path.resolve(__dirname, '../supabase/migrations/20261221000000_daily_workspace.sql'), 'utf8');
+    await pg.exec(retrySql);
+    await pg.exec(retrySql);
+    await pg.query("update booking_requests set status='confirmed',revision=2 where id=$1", [body.id]);
+    const jobs = await pg.query(`insert into appointment_outbox(booking_id,kind,revision,due_at,state)
+      values ($1,'confirmation',1,now(),'review'), ($1,'confirmation',2,now(),'unavailable'),
+             ($1,'google_reschedule',2,now(),'review')
+      on conflict (booking_id,kind,revision) do update set state=excluded.state returning id`, [body.id]);
+    const [staleJob, currentJob, calendarJob] = jobs.rows.map(row => row.id);
+    const retry = async (id, clinician) => (await pg.query('select retry_booking_confirmation($1,$2) as retried', [id, clinician])).rows[0].retried;
+    await pg.exec('set role authenticated');
+    await assert.rejects(retry(currentJob, psy), e => e.code === '42501');
+    await pg.exec('reset role; set role service_role');
+    assert.equal(await retry(currentJob, randomUUID()), false);
+    assert.equal(await retry(staleJob, psy), false);
+    assert.equal(await retry(currentJob, psy), true);
+    assert.equal(await retry(currentJob, psy), false);
+    assert.equal((await pg.query('select state from appointment_outbox where id=$1', [calendarJob])).rows[0].state, 'pending');
+    await pg.exec('reset role');
+    const followupSql=fs.readFileSync(path.resolve(__dirname,'../supabase/migrations/20261221010000_bundle_visits.sql'),'utf8');
+    const parent=randomUUID(), firstChild=randomUUID(), retryKey=randomUUID();
+    const originalPlan=quoteCarePlan('individual',{code:'custom',months:1,sessions_per_month:2});
+    await pg.query(`insert into booking_requests(id,service_type,format,name,email,psychologist_id,care_plan,status,consent)
+      values($1,'individual','Online (video)','Test client','client@example.com',$2,$3,'confirmed',true)`,[parent,psy,JSON.stringify(originalPlan)]);
+    await pg.exec(followupSql);
+    await pg.exec(followupSql);
+    const followup={...body,id:firstChild,client_request_id:retryKey,care_plan:undefined,consent:true};
+    const progress=async id=>(await pg.query('select booking_plan_progress($1) as p',[id])).rows[0].p;
+    const visit=(source,body,slot=null)=>pg.query('select request_bundle_visit($1,$2,$3) as id',[source,JSON.stringify(body),slot]);
+    await pg.exec('set role service_role');
+    assert.equal(await progress(legacy),null);
+    assert.equal((await progress(parent)).scheduled,1);
+    await assert.rejects(visit(parent,{...followup,email:'someone-else@example.com'}),e=>e.code==='P4101');
+    await assert.rejects(visit(parent,followup,start.toISOString()),e=>e.code==='23P01');
+    assert.equal((await progress(parent)).pending,0);
+    assert.equal((await visit(parent,followup)).rows[0].id,firstChild);
+    assert.equal((await visit(parent,followup)).rows[0].id,firstChild);
+    assert.equal((await progress(firstChild)).pending,1);
+    const next={...followup,id:randomUUID(),client_request_id:randomUUID()};
+    await assert.rejects(visit(firstChild,next),e=>e.code==='P4102');
+    await pg.query("update booking_requests set status='cancelled' where id=$1",[firstChild]);
+    await pg.query("update booking_requests set status='completed' where id=$1",[parent]);
+    const tomorrow=new Date(start.valueOf()+86400000).toISOString();
+    assert.equal((await visit(parent,next,tomorrow)).rows[0].id,next.id);
+    const after=await progress(next.id);
+    assert.equal(after.completed,1);
+    assert.equal(after.pending,1);
+    assert.equal(after.visits.length,2);
+    assert.equal(after.active,true);
+    for(const role of ['anon','authenticated']) {
+      await pg.exec(`reset role; set role ${role}`);
+      await assert.rejects(progress(parent),e=>e.code==='42501');
+      await assert.rejects(visit(parent,followup),e=>e.code==='42501');
+    }
   } finally { await pg.close(); }
 });

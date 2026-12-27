@@ -9,8 +9,8 @@ import { bookingStatusUrl } from "@/lib/booking-status";
 import { assignedPsychologist, PeopleError } from "@/lib/psychologists";
 import { randomUUID } from "node:crypto";
 import { availableSlots } from "@/lib/availability";
-import { encryptClientData, PRIVATE_HEADERS } from "@/lib/client-privacy";
-import { rateLimit, PrivacyAccessError } from "@/lib/privacy-audit";
+import { encryptClientData, PRIVATE_HEADERS, UUID_PATTERN } from "@/lib/client-privacy";
+import { auditAccess, rateLimit, PrivacyAccessError } from "@/lib/privacy-audit";
 import { isSameOrigin } from "@/lib/request-origin";
 import { carePlansReady } from "@/lib/care-plan-setup";
 
@@ -38,6 +38,15 @@ export async function POST(request: NextRequest) {
       );
     }
     const booking = validateBooking(body);
+    const { repeat_of: sourceId, bundle_visit: bundleVisit } = body as Record<string, unknown>;
+    if (bundleVisit !== undefined && (bundleVisit !== true || !sourceId || booking.care_plan))
+      throw new BookingValidationError("Choose a visit from your existing plan or request a new plan.");
+    if (sourceId !== undefined) {
+      const { verifiedClientBooking } = await import("@/lib/client-access");
+      if (typeof sourceId !== "string" || !UUID_PATTERN.test(sourceId) || !(await verifiedClientBooking(sourceId)))
+        return NextResponse.json({ error: "Verify your email on your previous booking to continue." },
+          { status: 403, headers: PRIVATE_HEADERS });
+    }
 
     if (
       !process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -101,6 +110,8 @@ export async function POST(request: NextRequest) {
         },
         { status: 503, headers: PRIVATE_HEADERS },
       );
+    if (typeof sourceId === "string")
+      await auditAccess(supabase, null, bundleVisit ? "client.bundle.visit.request" : "client.booking.repeat.request", sourceId);
     const id = randomUUID();
     const { note, slot, ...publicDetails } = booking;
     const stored = {
@@ -128,6 +139,20 @@ export async function POST(request: NextRequest) {
           { error: "That time is no longer available. Choose another time." },
           { status: 409, headers: PRIVATE_HEADERS },
         );
+    }
+    if (bundleVisit) {
+      const saved = await supabase.rpc("request_bundle_visit", {
+        p_source: sourceId, p_booking: stored, p_start: slot,
+      });
+      data = saved.data ? { id: saved.data } : null;
+      error = saved.error;
+      if (error?.code === "P4101" || error?.code === "P4102")
+        return NextResponse.json({ error: "This plan cannot accept this visit. Refresh your private booking page to see available sessions." },
+          { status: 409, headers: PRIVATE_HEADERS });
+      if (error?.code === "PGRST202" || error?.code === "42883")
+        return NextResponse.json({ error: "Bundle follow-ups are temporarily unavailable. Please contact the practice." },
+          { status: 503, headers: PRIVATE_HEADERS });
+    } else if (slot) {
       const reserved = await supabase.rpc(
         booking.care_plan
           ? "reserve_care_plan_booking"

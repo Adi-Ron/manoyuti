@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useToast } from "@/components/ui/Toast";
 import { WhenSelector } from "./WhenSelector";
 import { PsychologistSelector } from "./PsychologistSelector";
 import { SlotPicker } from "./SlotPicker";
@@ -19,6 +18,19 @@ import "@/styles/booking-receipt.css";
 import "@/styles/booking-calendar.css";
 import "@/styles/confidential-scheduling.css";
 import "@/styles/booking-plans.css";
+import "@/styles/guided-booking.css";
+
+const STEPS = ["Your plan", "Appointment", "Your details"] as const;
+type RepeatDetails = {
+  name: string;
+  email: string;
+  phone: string | null;
+  service_type: string;
+  format: string;
+  psychologist_id: string | null;
+  psychologist_name: string | null;
+  bundle: { remaining: number; unit_price: number; available: boolean } | null;
+};
 
 const SERVICES = [
   {
@@ -64,19 +76,56 @@ export default function BookingPage() {
         </div>
       }
     >
-      <BookingForm />
+      <BookingEntry />
     </Suspense>
   );
 }
 
-function BookingForm() {
-  const searchParams = useSearchParams();
-  const { showToast } = useToast();
+function BookingEntry() {
+  const params = useSearchParams();
+  const repeatId = params.get("repeat");
+  const bundle = params.get("bundle") === "1";
+  return (
+    <BookingForm
+      key={JSON.stringify([repeatId, bundle, params.get("service")])}
+      repeatId={repeatId}
+      wantsBundleVisit={bundle}
+      requestedService={params.get("service")}
+    />
+  );
+}
+
+function BookingForm({
+  repeatId,
+  wantsBundleVisit,
+  requestedService,
+}: {
+  repeatId: string | null;
+  wantsBundleVisit: boolean;
+  requestedService: string | null;
+}) {
+  const [repeat, setRepeat] = useState<RepeatDetails | null>(null);
+  const [repeatError, setRepeatError] = useState("");
+  const [step, setStep] = useState(0);
+  const stepRef = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(0);
+  const [slotRevision, setSlotRevision] = useState(0);
+  const bundleVisit = wantsBundleVisit && !!repeat?.bundle?.available;
+
+  useEffect(() => {
+    if (step !== previousStep.current) {
+      previousStep.current = step;
+      stepRef.current?.focus({ preventScroll: true });
+      stepRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [step]);
   const [formData, setFormData] = useState({
     psychologist_id: "",
     slot: "",
     calendar_consent: false,
-    service: "individual",
+    service: SERVICES.some((service) => service.value === requestedService)
+      ? requestedService!
+      : "individual",
     format: "",
     days: [] as string[],
     times: [] as string[],
@@ -96,7 +145,9 @@ function BookingForm() {
   const [statusUrl, setStatusUrl] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [requestId] = useState(() =>
-    typeof globalThis.crypto?.randomUUID === "function" ? crypto.randomUUID() : "",
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? crypto.randomUUID()
+      : "",
   );
   const confirmationRef = useRef<HTMLDivElement>(null);
   const [minDate, setMinDate] = useState("");
@@ -109,6 +160,65 @@ function BookingForm() {
     ? planSelection
     : { code: "single" as const };
   const carePlan = quoteCarePlan(formData.service, effectivePlan);
+
+  useEffect(() => {
+    if (!repeatId) return;
+    const controller = new AbortController();
+    async function loadRepeat() {
+      try {
+        if (!/^[a-f0-9-]{36}$/i.test(repeatId!))
+          throw new Error("This booking link is invalid.");
+        const response = await fetch(
+          `/api/booking/${encodeURIComponent(repeatId!)}/repeat`,
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok)
+          throw new Error(
+            "Open your private booking page and verify your email to book again.",
+          );
+        const details: RepeatDetails = await response.json();
+        if (
+          wantsBundleVisit &&
+          (!details.bundle?.available || details.bundle.remaining < 1)
+        ) {
+          throw new Error(
+            "This bundle has no sessions available to request. Check its timeline for details.",
+          );
+        }
+        if (controller.signal.aborted) return;
+        setRepeat(details);
+        setFormData((prev) => ({
+          ...prev,
+          name: details.name,
+          email: details.email,
+          phone: details.phone || "",
+          service: details.service_type,
+          format: details.format,
+          psychologist_id: details.psychologist_id || "",
+          first: "I'm a returning client",
+          slot: "",
+          consent: false,
+          calendar_consent: false,
+        }));
+        setPsychologistName(details.psychologist_name || "Practice team");
+        setStep(1);
+      } catch (error) {
+        if (!controller.signal.aborted)
+          setRepeatError(
+            error instanceof Error
+              ? error.message
+              : "Your previous booking could not be loaded.",
+          );
+      }
+    }
+    setRepeat(null);
+    setRepeatError("");
+    void loadRepeat();
+    return () => controller.abort();
+  }, [repeatId, wantsBundleVisit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,13 +237,6 @@ function BookingForm() {
       });
     return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    const service = searchParams.get("service")?.replace(/[^a-z]/g, "");
-    if (service && SERVICES.some((s) => s.value === service)) {
-      setFormData((prev) => ({ ...prev, service }));
-    }
-  }, [searchParams]);
 
   useEffect(() => {
     const now = new Date();
@@ -171,10 +274,12 @@ function BookingForm() {
           [name]: toggleArray(prev[name as "days" | "times"], value),
         }));
       }
-    } else if (type === "radio") {
-      setFormData((prev) => ({ ...prev, [name]: value }));
     } else {
-      setFormData((prev) => ({ ...prev, [name]: value }));
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+        ...(name === "service" ? { slot: "" } : {}),
+      }));
     }
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: false }));
     if (name === "days" || name === "times")
@@ -193,7 +298,13 @@ function BookingForm() {
   const summary = {
     service: svc?.name ?? "Not chosen yet",
     len: svc ? plain(svc.len) : "—",
-    fee: carePlan ? money(carePlan.total) : svc ? plain(svc.fee) : "—",
+    fee: bundleVisit
+      ? money(repeat!.bundle!.unit_price)
+      : carePlan
+        ? money(carePlan.total)
+        : svc
+          ? plain(svc.fee)
+          : "—",
     format: formData.format || "—",
     when: formData.slot
       ? new Intl.DateTimeFormat("en-IN", {
@@ -204,34 +315,58 @@ function BookingForm() {
       : whenParts.join(" · ") || "—",
   };
 
-  const validate = () => {
-    const newErrors: Record<string, boolean> = {
-      service: !formData.service,
-      plan: !!carePlan && (!plansAvailable || checkingPlans),
-      format: !formData.format,
-      when: !formData.slot && (!formData.days.length || !formData.times.length),
-      name: !formData.name.trim(),
-      email: !formData.email.trim() || !/^\S+@\S+\.\S+$/.test(formData.email),
-      consent: !formData.consent,
-      from: !!formData.from && formData.from < minDate,
-    };
-    setErrors(newErrors);
-    return !Object.values(newErrors).some((v) => v);
-  };
+  function changeStep(next: number) {
+    setErrors({});
+    setSubmitError("");
+    setStep(next);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setSubmitError("");
-    if (!validate()) {
-      showToast("A few details are missing. They're marked above.");
+    const checks: Record<string, boolean>[] = [
+      { plan: !!carePlan && (!plansAvailable || checkingPlans) },
+      {
+        format: !formData.format,
+        when:
+          !formData.slot && (!formData.days.length || !formData.times.length),
+        from: !formData.slot && !!formData.from && formData.from < minDate,
+      },
+      {
+        name: !formData.name.trim(),
+        email: !/^\S+@\S+\.\S+$/.test(formData.email.trim()),
+        consent: !formData.consent,
+      },
+    ];
+    const invalidStep = checks.findIndex(
+      (group, i) => i <= step && Object.values(group).some(Boolean),
+    );
+    if (invalidStep >= 0) {
+      setStep(invalidStep);
+      const problems = checks[invalidStep];
+      setErrors(problems);
+      const firstError = Object.keys(problems).find((key) => problems[key]);
+      const fields: Record<string, string> = {
+        format: "#s-format input",
+        when: "#s-when input",
+        from: "#s-when input",
+        name: "#b-name",
+        email: "#b-email",
+        consent: "#b-consent",
+      };
       requestAnimationFrame(() => {
-        const invalid = document.querySelector<HTMLElement>(
-          '.book-form [aria-invalid="true"], .book-form fieldset:has(.err:not([hidden])) input',
-        );
-        invalid?.focus();
-        invalid?.scrollIntoView({ block: "center", behavior: "smooth" });
+        const target =
+          firstError && fields[firstError]
+            ? document.querySelector<HTMLElement>(fields[firstError])
+            : null;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "center", behavior: "instant" });
       });
+      return;
+    }
+    if (step < 2) {
+      changeStep(step + 1);
       return;
     }
     setSubmitting(true);
@@ -240,6 +375,12 @@ function BookingForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(repeatId && repeat
+            ? {
+                repeat_of: repeatId,
+                ...(bundleVisit ? { bundle_visit: true } : {}),
+              }
+            : {}),
           service_type: formData.service,
           psychologist_id: formData.psychologist_id || null,
           slot: formData.slot || null,
@@ -248,7 +389,7 @@ function BookingForm() {
           format: formData.format,
           preferred_days: formData.days,
           preferred_times: formData.times,
-          earliest_date: formData.from || null,
+          earliest_date: formData.slot ? null : formData.from || null,
           name: formData.name,
           email: formData.email,
           phone: formData.phone || null,
@@ -259,6 +400,11 @@ function BookingForm() {
         }),
       });
       const result = await res.json();
+      if (!res.ok && res.status === 409 && formData.slot) {
+        setFormData((previous) => ({ ...previous, slot: "" }));
+        setSlotRevision((revision) => revision + 1);
+        setStep(1);
+      }
       if (!res.ok)
         throw new Error(
           result.error ||
@@ -343,6 +489,12 @@ function BookingForm() {
                 <dt>How we’ll meet</dt>
                 <dd>{summary.format}</dd>
               </div>
+              {bundleVisit && (
+                <div>
+                  <dt>Plan</dt>
+                  <dd>Next session in your existing bundle</dd>
+                </div>
+              )}
               {carePlan && (
                 <div>
                   <dt>Care plan</dt>
@@ -362,39 +514,10 @@ function BookingForm() {
                 <dd>{summary.when}</dd>
               </div>
               <div>
-                <dt>Earliest date</dt>
-                <dd>{earliestDate}</dd>
+                <dt>{formData.slot ? "Time zone" : "Earliest date"}</dt>
+                <dd>{formData.slot ? "India Standard Time" : earliestDate}</dd>
               </div>
             </dl>
-          </section>
-
-          <section
-            className="booking-receipt-next"
-            aria-labelledby="receipt-next-title"
-          >
-            <h2 id="receipt-next-title">What happens next</h2>
-            <ol>
-              <li>
-                <span aria-hidden="true">1</span>
-                <div>
-                  <h3>We find a time that works.</h3>
-                  <p>
-                    Your therapist reviews your preferences and contacts you.
-                    Your session is confirmed once you agree on a time.
-                  </p>
-                </div>
-              </li>
-              <li>
-                <span aria-hidden="true">2</span>
-                <div>
-                  <h3>You receive the details.</h3>
-                  <p>
-                    We share your session details, a short intake form, and
-                    payment information before you meet.
-                  </p>
-                </div>
-              </li>
-            </ol>
           </section>
 
           {notificationPending && (
@@ -429,37 +552,36 @@ function BookingForm() {
     );
   }
 
-  return (
-    <>
-      <section className="pagehead blush" aria-labelledby="bk-h">
-        <div className="wrap">
-          <div className="txt">
-            <Link className="back" href="/therapy/" style={{ "--i": 0 }}>
-              ← Therapy
+  if (repeatId && (!repeat || repeatError)) {
+    return (
+      <section className="guided-intro wrap" aria-live="polite">
+        <h1>Book your next session</h1>
+        <p>{repeatError || "Loading your previous booking…"}</p>
+        {repeatError && (
+          <div className="guided-recovery">
+            <Link
+              className="btn"
+              href={`/booking/status/${encodeURIComponent(repeatId)}`}
+            >
+              Open my private booking
             </Link>
-            <h1 id="bk-h" style={{ "--i": 1 }}>
-              Book a session or plan
-            </h1>
-            <p className="lead" style={{ "--i": 2 }}>
-              Tell us what you'd like and when suits you. We'll reply within 24
-              hours to confirm a time and send the intake form.
-            </p>
-            <a className="booking-plan-jump" href="#s-plan">Choose a session or bundle ↓</a>
+            <Link href="/booking/">Start a new request</Link>
           </div>
-          <dl className="facts">
-            <div>
-              <dt>We reply within</dt>
-              <dd>24 hours</dd>
-            </div>
-            <div>
-              <dt>Format</dt>
-              <dd>Online & In-person</dd>
-            </div>
-          </dl>
-        </div>
+        )}
       </section>
-
-      <section className="sec tight" aria-label="Booking request">
+    );
+  }
+  return (
+    <div className="guided-booking">
+      <header className="guided-intro wrap">
+        <Link href="/therapy/">← Therapy</Link>
+        <h1>{repeat ? "Book your next session" : "Book a session or plan"}</h1>
+        <p>
+          Choose your care and a time that suits you. Your therapist will reply
+          within 24 hours.
+        </p>
+      </header>
+      <section className="guided-content" aria-label="Booking request">
         <div className="wrap book-grid">
           <form
             className="book-form"
@@ -467,320 +589,385 @@ function BookingForm() {
             noValidate
             aria-busy={submitting}
           >
-            <CarePlanSelector
-              service={formData.service}
-              value={effectivePlan}
-              onChange={setPlanSelection}
-              available={plansAvailable}
-              checking={checkingPlans}
-            >
-              <label className="plan-service">
-                <span>Type of support</span>
-                <select name="service" value={formData.service} onChange={handleChange}>
-                  {SERVICES.map((service) => (
-                    <option key={service.value} value={service.value}>
-                      {service.name} · {service.fee}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </CarePlanSelector>
-            {(!carePlan || plansAvailable) && (<>
-            <PsychologistSelector
-              value={formData.psychologist_id}
-              onChange={(value) =>
-                setFormData((previous) => ({
-                  ...previous,
-                  psychologist_id: value,
-                  slot: "",
-                }))
-              }
-              onNameChange={setPsychologistName}
-            />
-            <fieldset className="step" id="s-format">
-              <legend>
-                <h2>How would you like to meet?</h2>
-              </legend>
-              <div className="choices two-up">
-                <label className="choice">
-                  <input
-                    type="radio"
-                    name="format"
-                    value="Online (video)"
-                    checked={formData.format === "Online (video)"}
-                    onChange={handleChange}
-                    required
-                  />
-                  <b>Online</b>
-                  <span>Video session, anywhere in India</span>
-                </label>
-                <label className="choice">
-                  <input
-                    type="radio"
-                    name="format"
-                    value="In person, Bengaluru"
-                    checked={formData.format === "In person, Bengaluru"}
-                    onChange={handleChange}
-                  />
-                  <b>In person</b>
-                  <span>Bengaluru</span>
-                </label>
-              </div>
-              <p className="err" id="e-format" hidden={!errors.format}>
-                Choose online or in person.
-              </p>
-            </fieldset>
-
-            {formData.psychologist_id && formData.service && (
-              <fieldset className="step">
-                <legend>
-                  <h2>
-                    {carePlan
-                      ? "Choose your first session"
-                      : "Choose an available time"}
-                  </h2>
-                </legend>
-                <SlotPicker
-                  psychologistId={formData.psychologist_id}
-                  service={formData.service}
-                  value={formData.slot}
-                  onChange={(slot) =>
-                    setFormData((previous) => ({ ...previous, slot }))
-                  }
-                />
-              </fieldset>
-            )}
-            {!formData.slot && (
-              <WhenSelector
-                days={formData.days}
-                times={formData.times}
-                from={formData.from}
-                minDate={minDate}
-                whenError={!!errors.when}
-                dateError={!!errors.from}
-                onDaysChange={(days) => {
-                  setFormData((prev) => ({ ...prev, days }));
-                  clearWhenErrors();
-                }}
-                onTimesChange={(times) => {
-                  setFormData((prev) => ({ ...prev, times }));
-                  clearWhenErrors();
-                }}
-                onDateChange={(from) => {
-                  setFormData((prev) => ({ ...prev, from }));
-                  clearWhenErrors();
-                }}
-              />
-            )}
-
-            <fieldset className="step" id="s-you">
-              <legend>
-                <h2>About you</h2>
-              </legend>
-              <div className="two">
-                <div className="field">
-                  <label htmlFor="b-name">Name</label>
-                  <input
-                    id="b-name"
-                    name="name"
-                    autoComplete="name"
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                    aria-invalid={errors.name}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="b-email">Email</label>
-                  <input
-                    id="b-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                    aria-invalid={errors.email}
-                  />
-                </div>
-              </div>
-              <div className="two">
-                <div className="field">
-                  <label htmlFor="b-phone">
-                    Phone or WhatsApp <span className="opt-l">(optional)</span>
-                  </label>
-                  <input
-                    id="b-phone"
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    value={formData.phone}
-                    onChange={handleChange}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="b-first">Have you seen us before?</label>
+            <div className="guided-progress">
+              <h2 ref={stepRef} tabIndex={-1}>
+                Step {step + 1} of 3 · {STEPS[step]}
+              </h2>
+              <ol aria-label="Booking progress">
+                {STEPS.map((label, index) => (
+                  <li
+                    key={label}
+                    aria-current={index === step ? "step" : undefined}
+                    data-complete={index < step}
+                  >
+                    <span aria-hidden="true" />
+                    {label}
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="guided-panel" hidden={step !== 0}>
+              <CarePlanSelector
+                service={formData.service}
+                value={effectivePlan}
+                onChange={setPlanSelection}
+                available={plansAvailable}
+                checking={checkingPlans}
+              >
+                <label className="plan-service">
+                  <span>Type of support</span>
                   <select
-                    id="b-first"
-                    name="first"
-                    value={formData.first}
+                    name="service"
+                    value={formData.service}
                     onChange={handleChange}
                   >
-                    <option>This would be my first session</option>
-                    <option>I'm a returning client</option>
+                    {SERVICES.map((service) => (
+                      <option key={service.value} value={service.value}>
+                        {service.name} · {service.fee}
+                      </option>
+                    ))}
                   </select>
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="b-note">
-                  Anything you'd like us to know{" "}
-                  <span className="opt-l">(optional)</span>
                 </label>
-                <textarea
-                  id="b-note"
-                  name="note"
-                  placeholder="For example, a language preference, or whether you'd prefer a female therapist"
-                  value={formData.note}
-                  onChange={handleChange}
+              </CarePlanSelector>
+            </div>
+            <div className="guided-panel" hidden={step !== 1}>
+              {bundleVisit ? (
+                <section className="step guided-bundle">
+                  <h2>Your next bundle session</h2>
+                  <p>
+                    {summary.service} · {psychologistName} · {summary.format}
+                  </p>
+                  <p>
+                    {repeat!.bundle!.remaining} available to request ·{" "}
+                    {summary.fee} per session
+                  </p>
+                </section>
+              ) : (
+                <>
+                  <PsychologistSelector
+                    value={formData.psychologist_id}
+                    onChange={(value) =>
+                      setFormData((previous) => ({
+                        ...previous,
+                        psychologist_id: value,
+                        slot: "",
+                      }))
+                    }
+                    onNameChange={setPsychologistName}
+                  />
+                  <fieldset className="step" id="s-format">
+                    <legend>
+                      <h2>How would you like to meet?</h2>
+                    </legend>
+                    <div className="choices two-up">
+                      <label className="choice">
+                        <input
+                          type="radio"
+                          name="format"
+                          value="Online (video)"
+                          checked={formData.format === "Online (video)"}
+                          onChange={handleChange}
+                          required
+                        />
+                        <b>Online</b>
+                        <span>Video session, anywhere in India</span>
+                      </label>
+                      <label className="choice">
+                        <input
+                          type="radio"
+                          name="format"
+                          value="In person, Bengaluru"
+                          checked={formData.format === "In person, Bengaluru"}
+                          onChange={handleChange}
+                        />
+                        <b>In person</b>
+                        <span>Bengaluru</span>
+                      </label>
+                    </div>
+                    <p className="err" id="e-format" hidden={!errors.format}>
+                      Choose online or in person.
+                    </p>
+                  </fieldset>
+                </>
+              )}
+              {formData.psychologist_id && formData.service && (
+                <fieldset className="step">
+                  <legend>
+                    <h2>
+                      {carePlan
+                        ? "Choose your first session"
+                        : "Choose an available time"}
+                    </h2>
+                  </legend>
+                  <SlotPicker
+                    key={slotRevision}
+                    psychologistId={formData.psychologist_id}
+                    service={formData.service}
+                    value={formData.slot}
+                    onChange={(slot) =>
+                      setFormData((previous) => ({ ...previous, slot }))
+                    }
+                  />
+                </fieldset>
+              )}
+              {!formData.slot && (
+                <WhenSelector
+                  days={formData.days}
+                  times={formData.times}
+                  from={formData.from}
+                  minDate={minDate}
+                  whenError={!!errors.when}
+                  dateError={!!errors.from}
+                  onDaysChange={(days) => {
+                    setFormData((prev) => ({ ...prev, days }));
+                    clearWhenErrors();
+                  }}
+                  onTimesChange={(times) => {
+                    setFormData((prev) => ({ ...prev, times }));
+                    clearWhenErrors();
+                  }}
+                  onDateChange={(from) => {
+                    setFormData((prev) => ({ ...prev, from }));
+                    clearWhenErrors();
+                  }}
                 />
-                <p className="hint">
-                  Please keep this brief. There's no need to share health
-                  details here; we'll talk about what brings you in during your
-                  first session.
+              )}
+            </div>
+            <div className="guided-panel" hidden={step !== 2}>
+              <section className="step guided-review">
+                <h2>Review your appointment</h2>
+                <p>
+                  {summary.service} · {psychologistName}
                 </p>
-              </div>
-              <label className="consent-row" htmlFor="calendar-consent">
-                <input
-                  id="calendar-consent"
-                  type="checkbox"
-                  checked={formData.calendar_consent}
-                  onChange={(e) =>
-                    setFormData((previous) => ({
-                      ...previous,
-                      calendar_consent: e.target.checked,
-                    }))
-                  }
-                />
-                <span className="consent-text">
-                  Email me a Google Calendar invitation. This shares my email
-                  and appointment time with Google. Clinical information is
-                  never included.
-                </span>
-              </label>
-              <div className="consent-card">
-                <label className="consent-row" htmlFor="b-consent">
-                  <input
-                    type="checkbox"
-                    name="consent"
-                    id="b-consent"
-                    checked={formData.consent}
+                <p>
+                  {summary.format} · {summary.when}
+                </p>
+                <strong>
+                  {bundleVisit
+                    ? "Existing bundle session"
+                    : carePlan
+                      ? planLabel(carePlan)
+                      : "One session"}{" "}
+                  · {summary.fee}
+                </strong>
+                <button type="button" onClick={() => changeStep(1)}>
+                  Edit appointment
+                </button>
+              </section>
+              <fieldset className="step" id="s-you">
+                <legend>
+                  <h2>About you</h2>
+                </legend>
+                <div className="two">
+                  <div className="field">
+                    <label htmlFor="b-name">Name</label>
+                    <input
+                      id="b-name"
+                      name="name"
+                      autoComplete="name"
+                      required
+                      value={formData.name}
+                      onChange={handleChange}
+                      aria-invalid={errors.name}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="b-email">Email</label>
+                    <input
+                      readOnly={bundleVisit}
+                      id="b-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={formData.email}
+                      onChange={handleChange}
+                      aria-invalid={errors.email}
+                    />
+                  </div>
+                </div>
+                <div className="two">
+                  <div className="field">
+                    <label htmlFor="b-phone">
+                      Phone or WhatsApp{" "}
+                      <span className="opt-l">(optional)</span>
+                    </label>
+                    <input
+                      id="b-phone"
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={formData.phone}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="b-first">Have you seen us before?</label>
+                    <select
+                      id="b-first"
+                      name="first"
+                      value={formData.first}
+                      onChange={handleChange}
+                    >
+                      <option>This would be my first session</option>
+                      <option>I'm a returning client</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="b-note">
+                    Anything you'd like us to know{" "}
+                    <span className="opt-l">(optional)</span>
+                  </label>
+                  <textarea
+                    id="b-note"
+                    name="note"
+                    placeholder="For example, a language preference, or whether you'd prefer a female therapist"
+                    value={formData.note}
                     onChange={handleChange}
-                    required
+                  />
+                  <p className="hint">
+                    Please keep this brief. There's no need to share health
+                    details here; we'll talk about what brings you in during
+                    your first session.
+                  </p>
+                </div>
+                <label className="consent-row" htmlFor="calendar-consent">
+                  <input
+                    id="calendar-consent"
+                    type="checkbox"
+                    checked={formData.calendar_consent}
+                    onChange={(e) =>
+                      setFormData((previous) => ({
+                        ...previous,
+                        calendar_consent: e.target.checked,
+                      }))
+                    }
                   />
                   <span className="consent-text">
-                    <strong>
-                      I understand Manoyuti is not an emergency service
-                    </strong>
-                    , and I am happy to be contacted about this booking request.
+                    Email me a Google Calendar invitation. This shares my email
+                    and appointment time with Google. Clinical information is
+                    never included.
                   </span>
                 </label>
-                <div className="consent-policy-note">
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
-                  <span>
-                    Your details are kept strictly confidential. Please review
-                    our{" "}
-                    <Link
-                      href="/terms-conditions/"
-                      className="policy-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                <div className="consent-card">
+                  <label className="consent-row" htmlFor="b-consent">
+                    <input
+                      type="checkbox"
+                      name="consent"
+                      id="b-consent"
+                      checked={formData.consent}
+                      onChange={handleChange}
+                      required
+                    />
+                    <span className="consent-text">
+                      <strong>
+                        I understand Manoyuti is not an emergency service
+                      </strong>
+                      , and I am happy to be contacted about this booking
+                      request.
+                    </span>
+                  </label>
+                  <div className="consent-policy-note">
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      Terms &amp; Conditions
-                    </Link>
-                    ,{" "}
-                    <Link
-                      href="/policies/#privacy"
-                      className="policy-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Privacy Policy
-                    </Link>{" "}
-                    and{" "}
-                    <Link
-                      href="/policies/#cancellation"
-                      className="policy-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Cancellation Policy
-                    </Link>
-                    .
-                  </span>
+                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <span>
+                      Your details are kept strictly confidential. Please review
+                      our{" "}
+                      <Link
+                        href="/terms-conditions/"
+                        className="policy-link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Terms &amp; Conditions
+                      </Link>
+                      ,{" "}
+                      <Link
+                        href="/policies/#privacy"
+                        className="policy-link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Privacy Policy
+                      </Link>{" "}
+                      and{" "}
+                      <Link
+                        href="/policies/#cancellation"
+                        className="policy-link"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Cancellation Policy
+                      </Link>
+                      .
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <p
-                className="err"
-                id="e-you"
-                hidden={!errors.consent && !errors.name && !errors.email}
-              >
-                Please fill in your name, valid email, and confirm the
-                acknowledgment box above.
-              </p>
-            </fieldset>
-
+                <p
+                  className="err"
+                  id="e-you"
+                  hidden={!errors.consent && !errors.name && !errors.email}
+                >
+                  Please fill in your name, valid email, and confirm the
+                  acknowledgment box above.
+                </p>
+              </fieldset>
+            </div>
             {submitError && (
               <p className="booking-error" role="alert">
-                {submitError} <Link href="/contact/">Contact us</Link>
+                {submitError}{" "}
+                {repeatId && (
+                  <Link
+                    href={`/booking/status/${encodeURIComponent(repeatId)}`}
+                  >
+                    Open private booking
+                  </Link>
+                )}{" "}
+                <Link href="/contact/">Contact us</Link>
               </p>
             )}
-            <div className="send-action-bar">
-              <button
-                className="btn btn-booking-submit"
-                type="submit"
-                disabled={submitting}
-              >
-                <span>
-                  {submitting ? "Sending request…" : carePlan ? "Request this care plan" : "Send booking request"}
-                </span>
-                <span className="arr" aria-hidden="true">
-                  →
-                </span>
-              </button>
-              <div className="send-assurance">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+            <div className="guided-actions">
+              {step > (bundleVisit ? 1 : 0) && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  className="guided-back"
+                  onClick={() => changeStep(step - 1)}
                 >
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-                <span>
-                  We reply within 24 hours. Your information is held strictly
-                  confidential.
-                </span>
-              </div>
+                  Back
+                </button>
+              )}
+              <button
+                type="submit"
+                className="guided-next"
+                disabled={
+                  submitting ||
+                  (step === 0 &&
+                    !!carePlan &&
+                    (!plansAvailable || checkingPlans))
+                }
+              >
+                {submitting
+                  ? "Sending request…"
+                  : step === 2
+                    ? "Send booking request"
+                    : "Continue"}
+                <span aria-hidden="true">→</span>
+              </button>
             </div>
-            </>)}
           </form>
 
           <aside className="summary" aria-labelledby="sum-h">
@@ -801,7 +988,13 @@ function BookingForm() {
                 </div>
                 <div>
                   <dt>Plan</dt>
-                  <dd>{carePlan ? planLabel(carePlan) : "Single session"}</dd>
+                  <dd>
+                    {bundleVisit
+                      ? "Existing bundle"
+                      : carePlan
+                        ? planLabel(carePlan)
+                        : "Single session"}
+                  </dd>
                 </div>
                 <div>
                   <dt>{carePlan ? "Provisional total" : "Fee"}</dt>
@@ -825,7 +1018,13 @@ function BookingForm() {
               )}
             </div>
             <aside className="booking-check-link">
-              <Link href="/wellbeing-check/" target="_blank" rel="noopener noreferrer">Take a private wellbeing check-in ↗</Link>
+              <Link
+                href="/wellbeing-check/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Take a private wellbeing check-in ↗
+              </Link>
               <small>Optional · 2 minutes · Opens in a new tab</small>
             </aside>
             <div className="sum-box">
@@ -855,6 +1054,6 @@ function BookingForm() {
           </aside>
         </div>
       </section>
-    </>
+    </div>
   );
 }

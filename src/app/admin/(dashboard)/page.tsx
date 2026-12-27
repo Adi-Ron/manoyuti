@@ -1,209 +1,86 @@
 import Link from "next/link";
-import { createServiceClient } from "@/lib/supabase/service";
-import { getAdminUser } from "@/lib/admin";
 import { redirect } from "next/navigation";
+import { createServiceClient } from "@/lib/supabase/service";
+import { getStaffUser } from "@/lib/staff";
 import { auditAccess } from "@/lib/privacy-audit";
+import { isBookingMailConfigured } from "@/lib/booking-mail";
+import { ChangeRequests } from "./bookings/ChangeRequests";
+import { SessionAction } from "./SessionAction";
+import "./today.css";
 
 export const dynamic = "force-dynamic";
 
-interface RecentBooking {
-  id: string;
-  name: string;
-  email: string;
-  service_type: string;
-  created_at: string;
-  status: string;
-}
-
-async function countRows(table: string, status: string) {
-  try {
-    const supabase = createServiceClient();
-    const { count, error } = await supabase
-      .from(table)
-      .select("id", { count: "exact", head: true })
-      .eq("status", status);
-    return error ? null : (count ?? 0);
-  } catch {
-    return null;
-  }
-}
-
-const serviceLabel: Record<string, string> = {
-  individual: "Individual therapy",
-  couples: "Couples therapy",
-  assessment: "Psychological assessment",
-  fertility: "Fertility counselling",
-  unsure: "Not sure yet",
+const zone = "Asia/Kolkata";
+const time = new Intl.DateTimeFormat("en-IN", { timeZone: zone, hour: "numeric", minute: "2-digit" });
+const date = new Intl.DateTimeFormat("en-IN", { timeZone: zone, weekday: "short", day: "numeric", month: "short" });
+const appointmentLink = (id: string) => "/admin/bookings?request=" + id;
+type Delivery = {
+  id: string; revision: number; state: string;
+  booking_requests: { id: string; name: string; revision: number };
 };
-
-export default async function AdminOverviewPage() {
-  const admin = await getAdminUser();
-  if (!admin) redirect("/admin/bookings");
-  await auditAccess(
-    createServiceClient(),
-    admin.user.id,
-    "booking.overview.read",
-    null,
-  );
-  const [bookings, messages] = await Promise.all([
-    countRows("booking_requests", "pending"),
-    countRows("contact_messages", "new"),
-  ]);
-
-  let recent: RecentBooking[] = [];
-  let recentFailed = false;
+function meetingLink(location: string | null): string | null {
+  if (!location) return null;
   try {
-    const supabase = createServiceClient();
-    const { data, error } = await supabase
-      .from("booking_requests")
-      .select("id,name,email,service_type,created_at,status")
-      .eq("status", "pending")
-      .order("created_at", { ascending: false })
-      .limit(6);
-    recent = (data ?? []) as RecentBooking[];
-    recentFailed = Boolean(error);
-  } catch {
-    recentFailed = true;
+    const url = new URL(location);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+
+export default async function TodayPage() {
+  const staff = await getStaffUser();
+  if (!staff) redirect("/admin/login");
+  if (!staff.onboardingComplete) redirect("/admin/onboarding");
+  const db = createServiceClient();
+  await auditAccess(db, staff.user.id, "booking.overview.read", null);
+  const now = new Date();
+  const after = now.toISOString();
+  function bookings(fields: string) {
+    const query = db.from("booking_requests").select(fields);
+    return staff!.role === "psychologist" ? query.eq("psychologist_id", staff!.user.id) : query;
   }
+  let deliveryQuery = db.from("appointment_outbox")
+    .select("id,revision,state,booking_requests!inner(id,name,revision,psychologist_id,status)")
+    .eq("kind", "confirmation").in("state", ["review", "unavailable"])
+    .eq("booking_requests.status", "confirmed");
+  if (staff.role === "psychologist") deliveryQuery = deliveryQuery.eq("booking_requests.psychologist_id", staff.user.id);
+  const [upcoming, pending, deliveries, messages] = await Promise.all([
+    bookings("id,name,scheduled_at,session_location,format").eq("status", "confirmed").gt("scheduled_end", after)
+      .order("scheduled_at").limit(1).returns<{id:string;name:string;scheduled_at:string;session_location:string|null;format:string}[]>(),
+    bookings("id,name,created_at,service_type").eq("status", "pending").order("created_at").limit(6)
+      .returns<{id:string;name:string;created_at:string;service_type:string}[]>(),
+    deliveryQuery.order("due_at", {ascending:false}).returns<Delivery[]>(),
+    staff.role === "admin" ? db.from("contact_messages").select("id",{count:"exact",head:true}).eq("status","new") : null,
+  ]);
+  const next = upcoming.data?.[0];
+  const join = next && next.format === "Online (video)" ? meetingLink(next.session_location) : null;
+  const failures = (deliveries.data || []).filter(d => d.revision === d.booking_requests.revision);
+  return <>
+    <header className="admin-top"><div><span className="admin-eyebrow">{date.format(now)} · India time</span>
+      <h1>Today</h1><p>{staff.role === "admin" ? "Appointments and requests across your practice." : "Your appointments and requests."}</p>
+    </div><Link href="/admin/calendar" className="admin-text-link">Open calendar →</Link></header>
 
-  const value = (n: number | null) =>
-    n === null ? "—" : n.toLocaleString("en-IN");
-
-  return (
-    <>
-      <div className="admin-top">
-        <div>
-          <span className="admin-eyebrow">Your practice, at a glance</span>
-          <h1>A little clarity for your day.</h1>
-          <p>New session requests and unread messages, ready when you are.</p>
-        </div>
-        <Link className="btn" href="/admin/bookings">
-          Manage appointments
-        </Link>
+    <section className="daily-next" aria-labelledby="next-session">
+      <div><h2 id="next-session">Next appointment</h2>
+        {next ? <><strong>{next.name}</strong><p>{date.format(new Date(next.scheduled_at))} · {time.format(new Date(next.scheduled_at))} IST · {next.format}</p></>
+          : <p>{upcoming.error ? "Appointments could not be loaded." : "No upcoming confirmed sessions."}</p>}
       </div>
-
-      <section
-        className="admin-grid admin-grid-focused"
-        aria-label="Needs your attention"
-      >
-        <Link className="admin-card admin-stat" href="/admin/bookings">
-          <span>Pending booking requests</span>
-          <b>{value(bookings)}</b>
-          <small>
-            View requests <span aria-hidden="true">↗</span>
-          </small>
-        </Link>
-        <Link className="admin-card admin-stat" href="/admin/messages">
-          <span>New contact messages</span>
-          <b>{value(messages)}</b>
-          <small>
-            Open inbox <span aria-hidden="true">↗</span>
-          </small>
-        </Link>
-      </section>
-
-      {[bookings, messages].some((count) => count === null) && (
-        <p className="admin-data-note" role="status">
-          Some counts are unavailable. Open bookings or messages to check the
-          connection.
-        </p>
-      )}
-
-      <div className="admin-panel">
-        <div className="admin-panel-head">
-          <div>
-            <h2>Waiting for your reply</h2>
-            <p>
-              Your latest pending requests. Confirm a time from the bookings
-              page.
-            </p>
-          </div>
-          <Link className="admin-text-link" href="/admin/bookings">
-            View all requests <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-        {recentFailed ? (
-          <p className="admin-note" role="status">
-            Booking requests could not be loaded. Please refresh or check the
-            database connection.
-          </p>
-        ) : recent.length === 0 ? (
-          <div className="admin-empty">
-            <span className="admin-empty-symbol" aria-hidden="true">
-              ✳
-            </span>
-            <h3>All caught up.</h3>
-            <p>
-              You’re up to date. New requests will appear here when someone
-              reaches out.
-            </p>
-          </div>
-        ) : (
-          <div
-            className="admin-table-wrap"
-            tabIndex={0}
-            role="region"
-            aria-label="Waiting for your reply"
-          >
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th scope="col">Received</th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Service</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      {new Date(row.created_at).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                        timeZone: "Asia/Kolkata",
-                      })}
-                    </td>
-                    <td>
-                      {row.name}
-                      <div className="note">
-                        <a href={`mailto:${row.email}`}>{row.email}</a>
-                      </div>
-                    </td>
-                    <td>
-                      {serviceLabel[row.service_type] ?? row.service_type}
-                    </td>
-                    <td>
-                      <span className={`admin-badge ${row.status}`}>
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <section className="admin-quick-links" aria-labelledby="admin-shortcuts">
-        <h2 id="admin-shortcuts">Keep things moving</h2>
-        <div>
-          <Link href="/admin/bookings">
-            <strong>
-              Arrange a session <span aria-hidden="true">→</span>
-            </strong>
-            <span>Review availability and contact a client.</span>
-          </Link>
-          <Link href="/admin/messages">
-            <strong>
-              Make a connection <span aria-hidden="true">→</span>
-            </strong>
-            <span>Read programme enquiries and messages.</span>
-          </Link>
-        </div>
-      </section>
-    </>
-  );
+      {next && (join ? <a className="btn" href={join} target="_blank" rel="noopener noreferrer">{new URL(join).hostname === "meet.google.com" ? "Join Google Meet" : "Join session"} ↗</a>
+        : <Link className="admin-text-link" href={appointmentLink(next.id)}>Appointment details →</Link>)}
+    </section>
+    <section className="admin-panel">
+      <div className="admin-panel-head"><h2>Awaiting approval</h2><Link href="/admin/bookings" className="admin-text-link">All bookings →</Link></div>
+      {pending.error ? <p role="status">Requests could not be loaded.</p> : pending.data?.length ?
+        <ul className="daily-list">{pending.data.map(row => <li key={row.id}><div><strong>{row.name}</strong><small>Received {date.format(new Date(row.created_at))}</small></div>
+          <Link className="admin-text-link" href={appointmentLink(row.id)}>Review request →</Link></li>)}</ul> : <p>No requests waiting for approval.</p>}
+    </section>
+    <ChangeRequests />
+    {(deliveries.error || failures.length > 0) && <section className="admin-panel">
+      <h2>Confirmation emails needing attention</h2>
+      {deliveries.error ? <p>Delivery status could not be loaded.</p> : <ul className="daily-list">{failures.map(d =>
+        <li key={d.id}><div><strong>{d.booking_requests.name}</strong><small>{d.state === "review" ? "Delivery needs review. Check receipt before retrying." : "Email delivery was unavailable."}</small></div>
+          {isBookingMailConfigured() ? <SessionAction kind="retry" id={d.id}/> : <Link className="admin-text-link" href={appointmentLink(d.booking_requests.id)}>Contact client →</Link>}
+        </li>)}</ul>}
+    </section>}
+    {messages && <Link className="daily-inbox admin-text-link" href="/admin/messages">Open practice inbox{messages.count != null && ` · ${messages.count} new`} →</Link>}
+  </>;
 }

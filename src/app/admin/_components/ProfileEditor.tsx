@@ -132,7 +132,7 @@ export function ProfileEditor({
         throw new Error(result.error || "Setup could not finish.");
       setPassword("");
       setConfirm("");
-      router.replace("/admin/bookings");
+      router.replace("/admin");
       router.refresh();
     } catch (error) {
       setError(
